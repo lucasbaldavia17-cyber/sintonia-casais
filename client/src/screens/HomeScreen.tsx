@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Heart, Plus, LogIn, Sparkles } from 'lucide-react';
 import { AVATAR_OPTIONS } from '@shared/types';
 import { AvatarPicker } from '../components/AvatarPicker';
+import { readStoredProfile } from '../hooks/useGameSocket';
 
 interface Props {
   connected: boolean;
@@ -20,9 +21,10 @@ export function HomeScreen({ connected, onCreateRoom, onJoinRoom }: Props) {
     }
   })();
 
-  const [name, setName] = useState('');
+  const savedProfile = readStoredProfile();
+  const [name, setName] = useState(savedProfile?.playerName ?? '');
   const [avatar, setAvatar] = useState<string>(
-    AVATAR_OPTIONS[Math.floor(Math.random() * 6)]
+    savedProfile?.avatar || AVATAR_OPTIONS[Math.floor(Math.random() * 6)]
   );
   const [roomCode, setRoomCode] = useState(initialCode);
   const [mode, setMode] = useState<'create' | 'join'>(initialCode ? 'join' : 'create');

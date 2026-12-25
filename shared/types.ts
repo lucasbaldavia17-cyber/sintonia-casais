@@ -190,6 +190,7 @@ export interface NetworkInfoResponse {
 export interface RoomCreatePayload {
   playerName: string;
   avatar: string;
+  deviceId?: string;
   config?: Partial<RoomConfig>;
 }
 
@@ -197,6 +198,7 @@ export interface RoomJoinPayload {
   roomCode: string;
   playerName: string;
   avatar: string;
+  deviceId?: string;
   sessionToken?: string;
 }
 

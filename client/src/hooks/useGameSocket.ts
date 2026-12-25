@@ -9,7 +9,9 @@ import {
   SessionCreatedPayload,
 } from '@shared/types';
 
-const STORAGE_KEY = 'sintonia_casais_session_v1';
+const DEVICE_ID_KEY = 'sintonia_casais_device_id_v1';
+const STORAGE_KEY = 'sintonia_casais_session_v2';
+export const PROFILE_STORAGE_KEY = 'sintonia_casais_profile_v1';
 
 interface StoredSession {
   roomCode: string;
@@ -19,9 +21,49 @@ interface StoredSession {
   avatar: string;
 }
 
+export interface StoredProfile {
+  playerName: string;
+  avatar: string;
+}
+
+export function getOrCreateDeviceId(): string {
+  try {
+    const existing = localStorage.getItem(DEVICE_ID_KEY);
+    if (existing && existing.length >= 6) return existing;
+    const generated =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `dev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+    localStorage.setItem(DEVICE_ID_KEY, generated);
+    return generated;
+  } catch {
+    return `dev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+  }
+}
+
+export function readStoredProfile(): StoredProfile | null {
+  try {
+    const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as StoredProfile;
+    if (!parsed || typeof parsed.playerName !== 'string') return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function saveStoredProfile(profile: StoredProfile): void {
+  try {
+    localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function readStoredSession(): StoredSession | null {
   try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as StoredSession;
     if (!parsed.roomCode || !parsed.sessionToken) return null;
@@ -34,19 +76,31 @@ function readStoredSession(): StoredSession | null {
 function saveStoredSession(session: StoredSession | null): void {
   try {
     if (!session) {
-      sessionStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(STORAGE_KEY);
     } else {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
     }
   } catch {
     // ignore storage quota / privacy errors
   }
 }
 
+function getRoomCodeFromUrl(): string | null {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const code = (params.get('room') || '').trim().toUpperCase();
+    return code.length >= 4 ? code : null;
+  } catch {
+    return null;
+  }
+}
+
 export function useGameSocket() {
   const socketRef = useRef<Socket | null>(null);
   const clockOffsetRef = useRef<number>(0);
+  const deviceIdRef = useRef<string>(getOrCreateDeviceId());
   const pendingProfileRef = useRef<{ name: string; avatar: string }>({ name: '', avatar: '😎' });
+  const replacedRef = useRef<boolean>(false);
 
   const [connected, setConnected] = useState(false);
   const [room, setRoom] = useState<PublicRoomState | null>(null);
@@ -67,16 +121,24 @@ export function useGameSocket() {
     socketRef.current = socket;
 
     const tryReconnectSession = () => {
+      if (replacedRef.current) return;
       const stored = readStoredSession();
-      if (stored && socket.connected) {
-        pendingProfileRef.current = { name: stored.playerName, avatar: stored.avatar };
-        socket.emit('room:join', {
-          roomCode: stored.roomCode,
-          playerName: stored.playerName,
-          avatar: stored.avatar,
-          sessionToken: stored.sessionToken,
-        });
+      if (!stored || !socket.connected) return;
+
+      // Se a URL aponta explicitamente para outra sala, não força reconexão na sala antiga
+      const urlRoom = getRoomCodeFromUrl();
+      if (urlRoom && urlRoom !== stored.roomCode.toUpperCase()) {
+        return;
       }
+
+      pendingProfileRef.current = { name: stored.playerName, avatar: stored.avatar };
+      socket.emit('room:join', {
+        roomCode: stored.roomCode,
+        playerName: stored.playerName,
+        avatar: stored.avatar,
+        deviceId: deviceIdRef.current,
+        sessionToken: stored.sessionToken,
+      });
     };
 
     socket.on('connect', () => {
@@ -89,6 +151,7 @@ export function useGameSocket() {
     });
 
     socket.on('session:created', (payload: SessionCreatedPayload) => {
+      replacedRef.current = false;
       const offset = payload.serverTimeNow - Date.now();
       clockOffsetRef.current = offset;
       setClockOffset(offset);
@@ -101,11 +164,25 @@ export function useGameSocket() {
         playerName: pendingProfileRef.current.name,
         avatar: pendingProfileRef.current.avatar,
       });
+      if (pendingProfileRef.current.name) {
+        saveStoredProfile({
+          playerName: pendingProfileRef.current.name,
+          avatar: pendingProfileRef.current.avatar,
+        });
+      }
 
       // Atualiza URL sem reload para facilitar copiar o link da sala
       const url = new URL(window.location.href);
       url.searchParams.set('room', payload.roomCode);
       window.history.replaceState({}, '', url.toString());
+    });
+
+    socket.on('session:replaced', (payload: { message?: string }) => {
+      // Limpa apenas o estado local desta aba antiga, preservando o localStorage da aba nova
+      replacedRef.current = true;
+      setRoom(null);
+      setPlayerId(null);
+      setError(payload?.message || 'Este dispositivo entrou na sala em outra aba.');
     });
 
     socket.on('room:stateSync', (payload: RoomStateSyncPayload) => {
@@ -135,7 +212,7 @@ export function useGameSocket() {
     });
 
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible' && !replacedRef.current) {
         if (!socket.connected) {
           socket.connect();
         } else {
@@ -155,28 +232,40 @@ export function useGameSocket() {
   const getServerNow = useCallback(() => Date.now() + clockOffsetRef.current, []);
 
   const createRoom = useCallback((playerName: string, avatar: string) => {
+    replacedRef.current = false;
     pendingProfileRef.current = { name: playerName, avatar };
+    saveStoredProfile({ playerName, avatar });
     setError(null);
-    socketRef.current?.emit('room:create', { playerName, avatar });
+    socketRef.current?.emit('room:create', {
+      playerName,
+      avatar,
+      deviceId: deviceIdRef.current,
+    });
   }, []);
 
   const joinRoom = useCallback((roomCode: string, playerName: string, avatar: string) => {
+    replacedRef.current = false;
     pendingProfileRef.current = { name: playerName, avatar };
+    saveStoredProfile({ playerName, avatar });
     setError(null);
+    const normalizedCode = roomCode.trim().toUpperCase();
     const stored = readStoredSession();
     const token =
-      stored && stored.roomCode.toUpperCase() === roomCode.trim().toUpperCase()
+      stored && stored.roomCode.toUpperCase() === normalizedCode
         ? stored.sessionToken
         : undefined;
     socketRef.current?.emit('room:join', {
-      roomCode: roomCode.trim().toUpperCase(),
+      roomCode: normalizedCode,
       playerName,
       avatar,
+      deviceId: deviceIdRef.current,
       sessionToken: token,
     });
   }, []);
 
   const leaveRoomLocal = useCallback(() => {
+    socketRef.current?.emit('room:leave');
+    replacedRef.current = false;
     saveStoredSession(null);
     setRoom(null);
     setPlayerId(null);
@@ -184,8 +273,6 @@ export function useGameSocket() {
     const url = new URL(window.location.href);
     url.searchParams.delete('room');
     window.history.replaceState({}, '', url.toString());
-    socketRef.current?.disconnect();
-    socketRef.current?.connect();
   }, []);
 
   const createCouple = useCallback((coupleName?: string) => {

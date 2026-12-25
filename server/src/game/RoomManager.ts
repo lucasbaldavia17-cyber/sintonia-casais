@@ -20,6 +20,7 @@ import {
   prepareRound,
   READ_LOCK_MS,
   removeBotCouple,
+  removePlayerFromLobby,
   resetScoresForNewMatch,
   resolveRound,
   Room,
@@ -113,13 +114,22 @@ export class RoomManager {
     socketId: string,
     playerName: string,
     avatar: string,
-    config?: Partial<RoomConfig>
+    config?: Partial<RoomConfig>,
+    deviceId?: string
   ): void {
     // Limpa vínculo anterior do socket
     this.detachSocket(socketId);
 
     const code = generateRoomCode(new Set(this.rooms.keys()));
-    const { room, host } = createRoom(code, playerName, avatar, socketId, config);
+    const { room, host } = createRoom(
+      code,
+      playerName,
+      avatar,
+      socketId,
+      config,
+      Date.now(),
+      deviceId
+    );
     this.rooms.set(code, room);
     this.socketToSession.set(socketId, { roomCode: code, playerId: host.id });
 
@@ -137,7 +147,8 @@ export class RoomManager {
     rawCode: string,
     playerName: string,
     avatar: string,
-    sessionToken?: string
+    sessionToken?: string,
+    deviceId?: string
   ): void {
     const code = (rawCode || '').trim().toUpperCase();
     const room = this.rooms.get(code);
@@ -147,13 +158,24 @@ export class RoomManager {
     }
 
     this.detachSocket(socketId);
-    const { player } = joinOrReconnectPlayer(
+    const { player, reconnected, previousSocketId } = joinOrReconnectPlayer(
       room,
       playerName,
       avatar,
       socketId,
-      sessionToken
+      sessionToken,
+      Date.now(),
+      deviceId
     );
+
+    if (reconnected && previousSocketId && previousSocketId !== socketId) {
+      this.socketToSession.delete(previousSocketId);
+      this.reactionCooldowns.delete(previousSocketId);
+      this.io.to(previousSocketId).emit('session:replaced', {
+        message: 'Este dispositivo entrou na sala em outra aba.',
+      });
+    }
+
     this.socketToSession.set(socketId, { roomCode: code, playerId: player.id });
 
     if (player.isHost) {
@@ -171,6 +193,33 @@ export class RoomManager {
       serverTimeNow: Date.now(),
     });
     this.broadcastRoom(room);
+  }
+
+  public handleLeaveRoom(socketId: string): void {
+    const session = this.socketToSession.get(socketId);
+    if (!session) return;
+    this.socketToSession.delete(socketId);
+    this.reactionCooldowns.delete(socketId);
+
+    const room = this.rooms.get(session.roomCode);
+    if (!room) return;
+    const player = room.players.get(session.playerId);
+    if (!player) return;
+
+    if (room.state === 'LOBBY') {
+      const mTimer = this.hostMigrationTimers.get(room.code);
+      if (player.isHost && mTimer) {
+        clearTimeout(mTimer);
+        this.hostMigrationTimers.delete(room.code);
+      }
+      removePlayerFromLobby(room, player.id);
+      this.broadcastRoom(room);
+    } else if (player.socketId === socketId) {
+      player.isConnected = false;
+      player.socketId = null;
+      player.disconnectedAt = Date.now();
+      this.broadcastRoom(room);
+    }
   }
 
   public handleDisconnect(socketId: string): void {

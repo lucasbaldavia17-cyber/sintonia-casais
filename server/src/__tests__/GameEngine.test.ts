@@ -11,6 +11,7 @@ import {
   migrateHostIfNeeded,
   pickNextQuestion,
   prepareRound,
+  removePlayerFromLobby,
   resetScoresForNewMatch,
   resolveRound,
   setCoupleWager,
@@ -324,5 +325,56 @@ describe('GameEngine', () => {
     expect(schedule).toContain('SPEED_ROUND');
     expect(schedule).toContain('SHOT_PENALTY');
     expect(schedule).toContain('ALL_IN');
+  });
+
+  it('deduplica login pelo mesmo deviceId sem criar usuário duplicado', () => {
+    const { room, host } = createRoom(
+      'DEV1',
+      'Ana',
+      '🥰',
+      'sock-a',
+      {},
+      1000,
+      'device-ana-123'
+    );
+    const c1 = createCouple(room, host.id);
+    expect(c1.ok).toBe(true);
+
+    // Simula queda e reabertura sem sessionToken, mas com mesmo deviceId
+    host.isConnected = false;
+    const rejoin = joinOrReconnectPlayer(
+      room,
+      'Ana (nova aba)',
+      '🔥',
+      'sock-b',
+      undefined,
+      2000,
+      'device-ana-123'
+    );
+    expect(rejoin.reconnected).toBe(true);
+    expect(rejoin.previousSocketId).toBe('sock-a');
+    expect(rejoin.player.id).toBe(host.id);
+    expect(rejoin.player.coupleId).toBe(c1.ok ? c1.couple.id : null);
+    expect(rejoin.player.isHost).toBe(true);
+    expect(rejoin.player.isConnected).toBe(true);
+    expect(room.players.size).toBe(1);
+
+    // Outro dispositivo cria novo jogador normalmente
+    const other = joinOrReconnectPlayer(
+      room,
+      'Lucas',
+      '😎',
+      'sock-c',
+      undefined,
+      3000,
+      'device-lucas-456'
+    );
+    expect(other.reconnected).toBe(false);
+    expect(room.players.size).toBe(2);
+
+    // Sair no Lobby remove jogador e migra Host
+    expect(removePlayerFromLobby(room, host.id)).toBe(true);
+    expect(room.players.size).toBe(1);
+    expect(other.player.isHost).toBe(true);
   });
 });

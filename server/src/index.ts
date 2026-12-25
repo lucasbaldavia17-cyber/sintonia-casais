@@ -88,7 +88,8 @@ io.on('connection', (socket) => {
       socket.id,
       payload?.playerName,
       payload?.avatar,
-      payload?.config
+      payload?.config,
+      payload?.deviceId
     );
   });
 
@@ -98,8 +99,13 @@ io.on('connection', (socket) => {
       payload?.roomCode,
       payload?.playerName,
       payload?.avatar,
-      payload?.sessionToken
+      payload?.sessionToken,
+      payload?.deviceId
     );
+  });
+
+  socket.on('room:leave', () => {
+    roomManager.handleLeaveRoom(socket.id);
   });
 
   socket.on('couple:create', (payload?: CoupleCreatePayload) => {

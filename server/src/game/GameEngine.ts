@@ -30,6 +30,7 @@ const BOT_AVATARS = ['🦊', '🐼', '🦋', '😎', '🔥', '💫', '🐶', '�
 export interface InternalPlayer {
   id: string;
   sessionToken: string;
+  deviceId: string | null;
   socketId: string | null;
   name: string;
   avatar: string;
@@ -220,18 +221,26 @@ function clampNumber(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, Math.round(value)));
 }
 
+function sanitizeDeviceId(raw?: string): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim().slice(0, 80);
+  return trimmed.length >= 6 ? trimmed : null;
+}
+
 export function createRoom(
   code: string,
   hostName: string,
   hostAvatar: string,
   socketId: string,
   configPatch?: Partial<RoomConfig>,
-  now: number = Date.now()
+  now: number = Date.now(),
+  deviceId?: string
 ): { room: Room; host: InternalPlayer } {
   const config = sanitizeConfig(DEFAULT_ROOM_CONFIG, configPatch);
   const host: InternalPlayer = {
     id: randomId('p'),
     sessionToken: crypto.randomBytes(16).toString('hex'),
+    deviceId: sanitizeDeviceId(deviceId),
     socketId,
     name: sanitizeName(hostName, 'Host'),
     avatar: hostAvatar || '😎',
@@ -266,24 +275,45 @@ export function joinOrReconnectPlayer(
   avatar: string,
   socketId: string,
   sessionToken?: string,
-  now: number = Date.now()
-): { player: InternalPlayer; reconnected: boolean } {
+  now: number = Date.now(),
+  deviceId?: string
+): { player: InternalPlayer; reconnected: boolean; previousSocketId: string | null } {
   room.lastActivityAt = now;
+  const cleanDeviceId = sanitizeDeviceId(deviceId);
 
+  let existing: InternalPlayer | undefined;
   if (sessionToken) {
-    for (const existing of room.players.values()) {
-      if (!existing.isBot && existing.sessionToken === sessionToken) {
-        existing.socketId = socketId;
-        existing.isConnected = true;
-        existing.disconnectedAt = null;
-        return { player: existing, reconnected: true };
+    for (const candidate of room.players.values()) {
+      if (!candidate.isBot && candidate.sessionToken === sessionToken) {
+        existing = candidate;
+        break;
       }
     }
+  }
+  if (!existing && cleanDeviceId) {
+    for (const candidate of room.players.values()) {
+      if (!candidate.isBot && candidate.deviceId && candidate.deviceId === cleanDeviceId) {
+        existing = candidate;
+        break;
+      }
+    }
+  }
+
+  if (existing) {
+    const previousSocketId = existing.socketId;
+    existing.socketId = socketId;
+    existing.isConnected = true;
+    existing.disconnectedAt = null;
+    if (!existing.deviceId && cleanDeviceId) {
+      existing.deviceId = cleanDeviceId;
+    }
+    return { player: existing, reconnected: true, previousSocketId };
   }
 
   const player: InternalPlayer = {
     id: randomId('p'),
     sessionToken: crypto.randomBytes(16).toString('hex'),
+    deviceId: cleanDeviceId,
     socketId,
     name: sanitizeName(playerName, `Jogador ${room.players.size + 1}`),
     avatar: avatar || '😍',
@@ -295,7 +325,21 @@ export function joinOrReconnectPlayer(
   };
 
   room.players.set(player.id, player);
-  return { player, reconnected: false };
+  return { player, reconnected: false, previousSocketId: null };
+}
+
+export function removePlayerFromLobby(
+  room: Room,
+  playerId: string
+): boolean {
+  if (room.state !== 'LOBBY') return false;
+  const player = room.players.get(playerId);
+  if (!player) return false;
+  leaveCouple(room, playerId);
+  room.players.delete(playerId);
+  migrateHostIfNeeded(room);
+  room.lastActivityAt = Date.now();
+  return true;
 }
 
 export function createCouple(
@@ -440,6 +484,7 @@ export function addBotPartner(
   const bot: InternalPlayer = {
     id: randomId('bot'),
     sessionToken: '',
+    deviceId: null,
     socketId: null,
     name: identity.name,
     avatar: identity.avatar,
@@ -486,6 +531,7 @@ export function addBotCouple(
   const botA: InternalPlayer = {
     id: randomId('bot'),
     sessionToken: '',
+    deviceId: null,
     socketId: null,
     name: idA.name,
     avatar: idA.avatar,
@@ -498,6 +544,7 @@ export function addBotCouple(
   const botB: InternalPlayer = {
     id: randomId('bot'),
     sessionToken: '',
+    deviceId: null,
     socketId: null,
     name: idB.name,
     avatar: idB.avatar,
