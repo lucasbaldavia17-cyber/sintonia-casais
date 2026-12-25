@@ -137,7 +137,7 @@ export function sanitizeConfig(
   const answerTimeSeconds = clampNumber(
     patch.answerTimeSeconds ?? base.answerTimeSeconds,
     6,
-    25
+    60
   );
   const speedRoundSeconds = clampNumber(
     patch.speedRoundSeconds ?? base.speedRoundSeconds,

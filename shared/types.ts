@@ -52,7 +52,7 @@ export interface RoomConfig {
 
 export const DEFAULT_ROOM_CONFIG: RoomConfig = {
   totalRounds: 10,
-  answerTimeSeconds: 12,
+  answerTimeSeconds: 30,
   speedRoundSeconds: 5,
   revealDurationMsPerCouple: 2200,
   enableSpicy: true,

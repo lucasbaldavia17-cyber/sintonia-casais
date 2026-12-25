@@ -471,7 +471,7 @@ export class RoomManager {
       const willMatch = Math.random() < 0.65;
 
       const scheduleBotVote = (botId: string, partnerId: string, preferredTarget: string) => {
-        const windowMs = Math.max(1200, answerSeconds * 1000 * 0.55);
+        const windowMs = Math.max(1200, Math.min(5500, answerSeconds * 1000 * 0.55));
         const delay = READ_LOCK_MS + 500 + Math.random() * windowMs;
         this.scheduleBotTimer(room.code, () => {
           if (room.state !== 'ANSWERING') return;

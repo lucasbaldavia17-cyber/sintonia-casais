@@ -44,7 +44,7 @@ A pergunta sempre se refere a um dos dois integrantes do casal (ex.: *"Quem do c
 ### 2.3 Fluxo de uma Rodada
 1. **Anúncio da Rodada (`ROUND_INTRO` — ~2,5s):** indica o número da rodada e destaca a dinâmica especial ativa (ex.: *"RODADA PICANTE 🌶️"* ou *"VALENDO UM SHOT 🥃"*).
 2. **Aposta Opcional (`WAGER` — 6s, apenas em `ALL_IN`):** exibe somente a categoria da pergunta e permite que o casal escolha entre **Apostar Dobro (+2 / -1)** ou **Ir Seguro (+1 / 0)**.
-3. **Exibição da Pergunta + Tempo para Pensar (`ANSWERING` — padrão 12s, ou 5s em `SPEED_ROUND`):**
+3. **Exibição da Pergunta + Tempo para Pensar (`ANSWERING` — padrão 30s, opções 8s/12s/15s/30s, ou 5s em `SPEED_ROUND`):**
    - A pergunta aparece simultaneamente em todas as telas.
    - Bloqueio inicial de **2 segundos** (tempo de leitura) antes de habilitar o toque nos botões.
    - A tela mostra indicadores discretos de quem já respondeu (sem revelar qual foi a escolha).

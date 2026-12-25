@@ -400,8 +400,8 @@ export function LobbyScreen({
               <span className="text-[11px] font-bold text-slate-300 block mb-1.5">
                 Tempo para pensar
               </span>
-              <div className="grid grid-cols-3 gap-1.5">
-                {[8, 12, 15].map((s) => (
+              <div className="grid grid-cols-4 gap-1.5">
+                {[8, 12, 15, 30].map((s) => (
                   <button
                     key={s}
                     disabled={!isHost}
