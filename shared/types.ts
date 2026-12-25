@@ -4,6 +4,7 @@ export type RoomState =
   | 'WAGER'
   | 'ANSWERING'
   | 'REVEAL_SEQUENCE'
+  | 'TABLE_VETO'
   | 'LEADERBOARD'
   | 'GAME_OVER';
 
@@ -14,7 +15,12 @@ export type RoundModifierType =
   | 'SPICY'
   | 'CLIMAO'
   | 'SHOT_PENALTY'
-  | 'ALL_IN';
+  | 'ALL_IN'
+  | 'MULTIPLE_CHOICE'
+  | 'CROWD_COUPLE'
+  | 'STEAL_POINTS'
+  | 'SCALE_1_5'
+  | 'FASTEST_MATCH';
 
 export type QuestionCategory =
   | 'FUNNY'
@@ -23,7 +29,11 @@ export type QuestionCategory =
   | 'SPICY'
   | 'CLIMAO'
   | 'FUTURO'
-  | 'SOCIAL';
+  | 'SOCIAL'
+  | 'CUSTOM'
+  | 'MULTI_CHOICE'
+  | 'GROUP'
+  | 'SCALE';
 
 export const NON_SPICY_CATEGORIES: QuestionCategory[] = [
   'DAILY_LIFE',
@@ -32,6 +42,20 @@ export const NON_SPICY_CATEGORIES: QuestionCategory[] = [
   'CLIMAO',
   'FUTURO',
   'SOCIAL',
+];
+
+export const ALL_SPECIAL_MODIFIERS: RoundModifierType[] = [
+  'DOUBLE_POINTS',
+  'SPEED_ROUND',
+  'SPICY',
+  'CLIMAO',
+  'SHOT_PENALTY',
+  'ALL_IN',
+  'MULTIPLE_CHOICE',
+  'CROWD_COUPLE',
+  'STEAL_POINTS',
+  'SCALE_1_5',
+  'FASTEST_MATCH',
 ];
 
 export const REACTION_EMOJIS = ['😂', '😱', '🔥', '💀', '👏', '🥃'] as const;
@@ -44,6 +68,10 @@ export interface RoomConfig {
   enableSpicy: boolean;
   enableDrinksMode: boolean;
   enableStreakBonus: boolean;
+  enablePowerUps: boolean;
+  enableCustomQuestions: boolean;
+  enableSuddenDeath: boolean;
+  enableTableVeto: boolean;
   enabledModifiers: RoundModifierType[];
   enabledCategories: QuestionCategory[];
   autoAdvanceLeaderboard: boolean;
@@ -51,13 +79,17 @@ export interface RoomConfig {
 }
 
 export const DEFAULT_ROOM_CONFIG: RoomConfig = {
-  totalRounds: 10,
+  totalRounds: 12,
   answerTimeSeconds: 30,
-  speedRoundSeconds: 5,
+  speedRoundSeconds: 6,
   revealDurationMsPerCouple: 2200,
   enableSpicy: true,
   enableDrinksMode: true,
   enableStreakBonus: true,
+  enablePowerUps: true,
+  enableCustomQuestions: true,
+  enableSuddenDeath: true,
+  enableTableVeto: true,
   enabledModifiers: [
     'NORMAL',
     'DOUBLE_POINTS',
@@ -66,15 +98,13 @@ export const DEFAULT_ROOM_CONFIG: RoomConfig = {
     'CLIMAO',
     'SHOT_PENALTY',
     'ALL_IN',
+    'MULTIPLE_CHOICE',
+    'CROWD_COUPLE',
+    'STEAL_POINTS',
+    'SCALE_1_5',
+    'FASTEST_MATCH',
   ],
-  enabledCategories: [
-    'DAILY_LIFE',
-    'FUNNY',
-    'ROMANCE',
-    'CLIMAO',
-    'FUTURO',
-    'SOCIAL',
-  ],
+  enabledCategories: [...NON_SPICY_CATEGORIES],
   autoAdvanceLeaderboard: true,
   leaderboardDurationMs: 5500,
 };
@@ -100,6 +130,9 @@ export interface PublicCouple {
   shotsTaken: number;
   totalResponseTimeMs: number;
   isBotCouple: boolean;
+  shieldAvailable: boolean;
+  doubleCardAvailable: boolean;
+  vetoAvailable: boolean;
 }
 
 export interface Question {
@@ -107,6 +140,11 @@ export interface Question {
   text: string;
   category: QuestionCategory;
   isSpicy: boolean;
+  options?: string[];
+  scaleMinLabel?: string;
+  scaleMaxLabel?: string;
+  isCustom?: boolean;
+  roastPenalty?: boolean;
 }
 
 export interface CoupleVoteDetail {
@@ -125,6 +163,26 @@ export interface CoupleRoundResult {
   wagered: boolean;
   penaltyText: string | null;
   votes: CoupleVoteDetail[];
+  fastestBonusApplied?: boolean;
+  avgResponseTimeMs?: number;
+  shieldSaved?: boolean;
+  doubleCardApplied?: boolean;
+  stolenFrom?: boolean;
+  stolePoint?: boolean;
+  scaleDiff?: number | null;
+  vetoApproved?: boolean;
+  canRequestVeto?: boolean;
+}
+
+export interface PublicTableVeto {
+  coupleId: string;
+  coupleName: string;
+  votesCount: number;
+  eligibleJudgesCount: number;
+  myVote: boolean | null;
+  verdict: 'APPROVED' | 'REJECTED' | null;
+  approveCount: number;
+  rejectCount: number;
 }
 
 export interface LeaderboardEntry {
@@ -161,6 +219,13 @@ export interface PublicRoundState {
   phaseEndsAt: number;
   isPaused: boolean;
   pausedAt: number | null;
+  isSuddenDeath: boolean;
+  eligibleCoupleIds: string[] | null;
+  activePowerUpsByCoupleId: Record<string, { shield: boolean; doubleCard: boolean }>;
+  crowdTopCoupleIds: string[];
+  crowdVoteCounts: Record<string, number>;
+  crowdPenaltyText: string | null;
+  activeVeto: PublicTableVeto | null;
   votedPlayerIds: string[];
   myVotedTargetId: string | null;
   wagersByCoupleId: Record<string, boolean | null>; // only visible during WAGER/reveal
@@ -179,6 +244,7 @@ export interface PublicRoomState {
   awards: GameAward[];
   totalRoundsPlanned: number;
   hostPlayerId: string | null;
+  customQuestionsCount: number;
 }
 
 export interface NetworkInfoResponse {
@@ -214,6 +280,14 @@ export interface RoomUpdateConfigPayload {
   config: Partial<RoomConfig>;
 }
 
+export interface RoomAddCustomQuestionPayload {
+  text: string;
+}
+
+export interface RoomWatchTvPayload {
+  roomCode: string;
+}
+
 export interface BotAddPartnerPayload {
   coupleId: string;
 }
@@ -228,6 +302,18 @@ export interface RoundSetWagerPayload {
 
 export interface RoundSubmitVotePayload {
   targetPlayerId: string;
+}
+
+export interface RoundUsePowerUpPayload {
+  type: 'SHIELD' | 'DOUBLE';
+}
+
+export interface RoundRequestVetoPayload {
+  coupleId?: string;
+}
+
+export interface RoundVoteVetoPayload {
+  approve: boolean;
 }
 
 export interface GameEndEarlyPayload {
@@ -297,7 +383,7 @@ export const MODIFIER_META: Record<
     label: 'Rodada Relâmpago',
     shortLabel: 'Relâmpago',
     emoji: '⚡',
-    description: 'Só 5 segundos para pensar! Acerto vale +2 pts',
+    description: 'Só 6 segundos para pensar! Acerto vale +2 pts',
     color: '#06B6D4',
   },
   SPICY: {
@@ -329,6 +415,41 @@ export const MODIFIER_META: Record<
     description: 'Apostem dobrado: acerto +2 pts, erro -1 pt!',
     color: '#10B981',
   },
+  MULTIPLE_CHOICE: {
+    label: '4 Opções em Sintonia',
+    shortLabel: '4 Opções',
+    emoji: '🎯',
+    description: 'Escolham a mesma opção entre 4 alternativas! Match +2 pts',
+    color: '#3B82F6',
+  },
+  CROWD_COUPLE: {
+    label: 'Qual Casal da Sala?',
+    shortLabel: 'Qual Casal?',
+    emoji: '🏆',
+    description: 'Votem no casal que mais combina! Acertar a maioria dá +1 pt cada',
+    color: '#EAB308',
+  },
+  STEAL_POINTS: {
+    label: 'Rouba-Pontos!',
+    shortLabel: 'Rouba-Pts',
+    emoji: '🏴‍☠️',
+    description: 'Acertou? +2 pts! E se o líder errar, perde 1 ponto!',
+    color: '#DC2626',
+  },
+  SCALE_1_5: {
+    label: 'Termômetro 1 a 5',
+    shortLabel: 'Nota 1-5',
+    emoji: '🌡️',
+    description: 'Nota exata +2 pts • Diferença de 1 ponto = +1 pt!',
+    color: '#14B8A6',
+  },
+  FASTEST_MATCH: {
+    label: 'Gatilho Mais Rápido',
+    shortLabel: 'Mais Rápido',
+    emoji: '🔫',
+    description: 'Acerto +1 pt • Casal mais rápido a dar Match leva +1 extra!',
+    color: '#8B5CF6',
+  },
 };
 
 export const CATEGORY_LABELS: Record<QuestionCategory, { label: string; emoji: string }> = {
@@ -339,4 +460,77 @@ export const CATEGORY_LABELS: Record<QuestionCategory, { label: string; emoji: s
   CLIMAO: { label: 'Climão', emoji: '😬' },
   FUTURO: { label: 'Dinheiro & Futuro', emoji: '💸' },
   SOCIAL: { label: 'Rolê & Amigos', emoji: '🍻' },
+  CUSTOM: { label: 'Pergunta da Galera', emoji: '💌' },
+  MULTI_CHOICE: { label: '4 Opções', emoji: '🎯' },
+  GROUP: { label: 'Qual Casal?', emoji: '🏆' },
+  SCALE: { label: 'Termômetro 1-5', emoji: '🌡️' },
 };
+
+export const CONFIG_PRESETS: {
+  id: string;
+  label: string;
+  emoji: string;
+  desc: string;
+  config: Partial<RoomConfig>;
+}[] = [
+  {
+    id: 'full',
+    label: 'Completo',
+    emoji: '🎉',
+    desc: 'Todas as 11 dinâmicas + poderes',
+    config: {
+      totalRounds: 12,
+      enableSpicy: true,
+      enableDrinksMode: true,
+      enableStreakBonus: true,
+      enablePowerUps: true,
+      enableCustomQuestions: true,
+      enableSuddenDeath: true,
+      enableTableVeto: true,
+      enabledModifiers: ['NORMAL', ...ALL_SPECIAL_MODIFIERS],
+    },
+  },
+  {
+    id: 'classic',
+    label: 'Clássico',
+    emoji: '💕',
+    desc: 'Rápido, leve e sem +18',
+    config: {
+      totalRounds: 10,
+      enableSpicy: false,
+      enableDrinksMode: false,
+      enableStreakBonus: true,
+      enablePowerUps: false,
+      enableCustomQuestions: true,
+      enableSuddenDeath: true,
+      enableTableVeto: false,
+      enabledModifiers: ['NORMAL', 'DOUBLE_POINTS', 'MULTIPLE_CHOICE', 'SCALE_1_5', 'FASTEST_MATCH'],
+    },
+  },
+  {
+    id: 'chaos',
+    label: '+18 & Caos',
+    emoji: '🌶️',
+    desc: 'Picante, climão, shots e sabotagem',
+    config: {
+      totalRounds: 12,
+      enableSpicy: true,
+      enableDrinksMode: true,
+      enableStreakBonus: true,
+      enablePowerUps: true,
+      enableCustomQuestions: true,
+      enableSuddenDeath: true,
+      enableTableVeto: true,
+      enabledModifiers: [
+        'NORMAL',
+        'SPICY',
+        'CLIMAO',
+        'SHOT_PENALTY',
+        'STEAL_POINTS',
+        'ALL_IN',
+        'CROWD_COUPLE',
+        'SPEED_ROUND',
+      ],
+    },
+  },
+];

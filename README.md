@@ -6,8 +6,10 @@ Jogo web multiplayer em tempo real (mobile-first) para casais testarem o quanto 
 - Salas por código curto, link direto ou **QR Code** (com detecção automática do IP da rede Wi-Fi local).
 - Pareamento rápido de casais no Lobby (`Eu` vs `[Nome do Parceiro]`, validado por ID no servidor).
 - Revelação rápida **um casal por vez** com **Pausar/Continuar para debate**, **Reações ao vivo** (`😂 😱 🔥 💀 👏 🥃`) e **ranking total** com animações.
-- **Modificadores de rodada (100% garantidos na partida):** Padrão, Vale o Dobro, Relâmpago (5s), **Picante (+18)**, **Climão 😬 (capciosas)**, Valendo um Shot (ou Prenda sem álcool), Aposta de Risco (All-In) e Bônus de Sequência (a cada 3 acertos seguidos: 3º, 6º, 9º...).
-- **170 perguntas originais** em Português distribuídas em **7 temas selecionáveis**: Cotidiano, Engraçadas, Romance, Climão, Dinheiro & Futuro, Rolê & Amigos e Picante (+18).
+- **12 dinâmicas de rodada selecionáveis na criação da sala (e no Lobby):** Padrão, Vale o Dobro, Relâmpago (6s), **Picante (+18)**, **Climão 😬**, Valendo um Shot (ou Prenda sem álcool), Aposta de Risco (All-In), **4 Opções em Sintonia 🎯**, **Qual Casal da Sala? 🏆**, **Rouba-Pontos 🏴‍☠️**, **Termômetro 1 a 5 🌡️** e **Gatilho Mais Rápido 🔫**.
+- **Mecânicas extras selecionáveis:** Poderes (**Escudo 🛡️** + **Coringa 2x 🃏**), **Caixa Secreta de Perguntas da Galera 💌**, **Julgamento da Mesa ⚖️**, **Morte Súbita no Desempate ⚔️** e **Modo TV / Telão 📺** (`?tv=CODIGO`).
+- **230 perguntas originais** em Português (170 binárias em 7 temas + 20 de 4 Opções + 20 de Qual Casal + 20 de Termômetro 1 a 5).
+- **Presets rápidos na criação da sala:** `🎉 Completo`, `💕 Clássico` e `🌶️ +18 & Caos` — ou botão **Personalizar** para escolher cada modo manualmente.
 - Botão **Encerrar** para o Host finalizar a partida antes (indo para o Pódio ou voltando ao Lobby).
 - **Modo Teste Rápido** com casais bot para testar a partida inteira sozinho em 1 única aba.
 - Layout dinâmico ajustado a `100dvh`, reconexão automática, anti-peek de votos, Wake Lock, sons procedurais (Web Audio API) e vibração mobile.

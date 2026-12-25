@@ -9,8 +9,10 @@ import { RoundIntroScreen } from './screens/RoundIntroScreen';
 import { WagerScreen } from './screens/WagerScreen';
 import { QuestionScreen } from './screens/QuestionScreen';
 import { RevealScreen } from './screens/RevealScreen';
+import { TableVetoScreen } from './screens/TableVetoScreen';
 import { LeaderboardScreen } from './screens/LeaderboardScreen';
 import { GameOverScreen } from './screens/GameOverScreen';
+import { TvScreen } from './screens/TvScreen';
 import { ReactionOverlay } from './components/ReactionOverlay';
 
 export default function App() {
@@ -27,7 +29,18 @@ export default function App() {
   const me = game.room?.players.find((p) => p.id === game.playerId) ?? null;
   const isHost = Boolean(me?.isHost);
 
-  useWakeLock(isActiveMatch);
+  useWakeLock(isActiveMatch || Boolean(game.tvRoomCode));
+
+  // Conecta automaticamente no Modo TV se ?tv=XXXX estiver na URL
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const tvCode = (params.get('tv') || '').trim().toUpperCase();
+      if (tvCode.length >= 4 && game.connected && !game.tvRoomCode) {
+        game.watchTv(tvCode);
+      }
+    } catch {}
+  }, [game.connected, game.tvRoomCode, game.watchTv]);
 
   useEffect(() => {
     if (!isInMatch) setConfirmEndOpen(false);
@@ -45,6 +58,10 @@ export default function App() {
   };
 
   const renderScreen = () => {
+    if (game.tvRoomCode && game.room) {
+      return <TvScreen room={game.room} getServerNow={game.getServerNow} />;
+    }
+
     if (!game.room || !game.playerId) {
       return (
         <HomeScreen
@@ -65,6 +82,7 @@ export default function App() {
             onJoinCouple={game.joinCouple}
             onLeaveCouple={game.leaveCouple}
             onUpdateConfig={game.updateConfig}
+            onAddCustomQuestion={game.addCustomQuestion}
             onAddBotPartner={game.addBotPartner}
             onAddBotCouple={game.addBotCouple}
             onRemoveBotCouple={game.removeBotCouple}
@@ -90,6 +108,7 @@ export default function App() {
             playerId={game.playerId}
             getServerNow={game.getServerNow}
             onVote={game.submitVote}
+            onUsePowerUp={game.usePowerUp}
             onLockSound={sound.playLockIn}
             onTickSound={sound.playTick}
           />
@@ -102,9 +121,20 @@ export default function App() {
             getServerNow={game.getServerNow}
             onSkip={game.nextPhase}
             onTogglePause={game.togglePauseReveal}
+            onRequestVeto={game.requestVeto}
             onReaction={game.sendReaction}
             onMatchSound={sound.playMatch}
             onMissSound={sound.playMiss}
+          />
+        );
+      case 'TABLE_VETO':
+        return (
+          <TableVetoScreen
+            room={game.room}
+            playerId={game.playerId}
+            getServerNow={game.getServerNow}
+            onVoteVeto={game.voteVeto}
+            onReaction={game.sendReaction}
           />
         );
       case 'LEADERBOARD':
@@ -131,8 +161,8 @@ export default function App() {
 
   return (
     <div className="relative h-[100dvh] w-full flex flex-col overflow-hidden">
-      {/* Barra superior durante partida ativa */}
-      {isInMatch && game.room && (
+      {/* Barra superior durante partida ativa (exceto Modo TV) */}
+      {isInMatch && game.room && !game.tvRoomCode && (
         <div className="shrink-0 z-30 bg-[#0B0D17]/80 backdrop-blur-md border-b border-white/10 safe-pt">
           <div className="max-w-lg mx-auto px-4 h-11 flex items-center justify-between gap-2">
             <span className="text-xs font-extrabold tracking-widest uppercase text-slate-300">

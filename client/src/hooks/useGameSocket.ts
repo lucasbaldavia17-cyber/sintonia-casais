@@ -108,6 +108,7 @@ export function useGameSocket() {
   const [error, setError] = useState<string | null>(null);
   const [clockOffset, setClockOffset] = useState(0);
   const [reactions, setReactions] = useState<RoomReactionEvent[]>([]);
+  const [tvRoomCode, setTvRoomCode] = useState<string | null>(null);
 
   const clearError = useCallback(() => setError(null), []);
 
@@ -185,6 +186,14 @@ export function useGameSocket() {
       setError(payload?.message || 'Este dispositivo entrou na sala em outra aba.');
     });
 
+    socket.on('tv:connected', (payload: { roomCode: string; serverTimeNow: number }) => {
+      const offset = payload.serverTimeNow - Date.now();
+      clockOffsetRef.current = offset;
+      setClockOffset(offset);
+      setTvRoomCode(payload.roomCode);
+      setError(null);
+    });
+
     socket.on('room:stateSync', (payload: RoomStateSyncPayload) => {
       const offset = payload.serverTimeNow - Date.now();
       clockOffsetRef.current = offset;
@@ -231,17 +240,21 @@ export function useGameSocket() {
 
   const getServerNow = useCallback(() => Date.now() + clockOffsetRef.current, []);
 
-  const createRoom = useCallback((playerName: string, avatar: string) => {
-    replacedRef.current = false;
-    pendingProfileRef.current = { name: playerName, avatar };
-    saveStoredProfile({ playerName, avatar });
-    setError(null);
-    socketRef.current?.emit('room:create', {
-      playerName,
-      avatar,
-      deviceId: deviceIdRef.current,
-    });
-  }, []);
+  const createRoom = useCallback(
+    (playerName: string, avatar: string, config?: Partial<RoomConfig>) => {
+      replacedRef.current = false;
+      pendingProfileRef.current = { name: playerName, avatar };
+      saveStoredProfile({ playerName, avatar });
+      setError(null);
+      socketRef.current?.emit('room:create', {
+        playerName,
+        avatar,
+        deviceId: deviceIdRef.current,
+        config,
+      });
+    },
+    []
+  );
 
   const joinRoom = useCallback((roomCode: string, playerName: string, avatar: string) => {
     replacedRef.current = false;
@@ -285,6 +298,27 @@ export function useGameSocket() {
 
   const leaveCouple = useCallback(() => {
     socketRef.current?.emit('couple:leave');
+  }, []);
+
+  const watchTv = useCallback((roomCode: string) => {
+    setError(null);
+    socketRef.current?.emit('room:watchTv', { roomCode: roomCode.trim().toUpperCase() });
+  }, []);
+
+  const addCustomQuestion = useCallback((text: string) => {
+    socketRef.current?.emit('room:addCustomQuestion', { text });
+  }, []);
+
+  const usePowerUp = useCallback((type: 'SHIELD' | 'DOUBLE') => {
+    socketRef.current?.emit('round:usePowerUp', { type });
+  }, []);
+
+  const requestVeto = useCallback(() => {
+    socketRef.current?.emit('round:requestVeto', {});
+  }, []);
+
+  const voteVeto = useCallback((approve: boolean) => {
+    socketRef.current?.emit('round:voteVeto', { approve });
   }, []);
 
   const updateConfig = useCallback((config: Partial<RoomConfig>) => {
@@ -342,21 +376,27 @@ export function useGameSocket() {
     error,
     clockOffset,
     reactions,
+    tvRoomCode,
     getServerNow,
     clearError,
     createRoom,
     joinRoom,
+    watchTv,
     leaveRoomLocal,
     createCouple,
     joinCouple,
     leaveCouple,
     updateConfig,
+    addCustomQuestion,
     addBotPartner,
     addBotCouple,
     removeBotCouple,
     startGame,
     setWager,
     submitVote,
+    usePowerUp,
+    requestVeto,
+    voteVeto,
     nextPhase,
     togglePauseReveal,
     sendReaction,

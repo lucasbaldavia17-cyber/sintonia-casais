@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import {
+  ALL_SPECIAL_MODIFIERS,
   CoupleRoundResult,
   DEFAULT_ROOM_CONFIG,
   GameAward,
@@ -9,18 +10,29 @@ import {
   PublicPlayer,
   PublicRoomState,
   PublicRoundState,
+  PublicTableVeto,
   Question,
   QuestionCategory,
   RoomConfig,
   RoomState,
   RoundModifierType,
 } from '../../../shared/types';
-import { DRINK_PENALTIES, QUESTIONS, SOBER_PENALTIES } from '../data/questions';
+import {
+  DRINK_PENALTIES,
+  GROUP_QUESTIONS,
+  MULTI_CHOICE_QUESTIONS,
+  QUESTIONS,
+  SCALE_QUESTIONS,
+  SOBER_PENALTIES,
+} from '../data/questions';
 
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const READ_LOCK_MS = 2000;
 export const INTRO_DURATION_MS = 2600;
 export const WAGER_DURATION_MS = 6000;
+export const VETO_DURATION_MS = 8500;
+export const SUDDEN_DEATH_SECONDS = 6;
+export const MAX_SUDDEN_DEATH_ROUNDS = 3;
 
 const BOT_NAMES = [
   'Lia', 'Pedro', 'Bia', 'Rafael', 'Camila', 'Thiago', 'Gabi', 'Bruno',
@@ -54,12 +66,26 @@ export interface InternalCouple {
   isBotCouple: boolean;
   previousRank: number | null;
   lastRoundDelta: number;
+  shieldAvailable: boolean;
+  doubleCardAvailable: boolean;
+  vetoAvailable: boolean;
 }
 
 export interface InternalVote {
   playerId: string;
-  targetPlayerId: string;
+  targetPlayerId: string; // playerId | optionIndex ('0'..'3') | scale ('1'..'5') | coupleId
   answeredAtMs: number; // relative to answerStartsAt (clamped >= 0)
+}
+
+export interface InternalTableVeto {
+  coupleId: string;
+  coupleName: string;
+  votesByPlayerId: Record<string, boolean>;
+  verdict: 'APPROVED' | 'REJECTED' | null;
+  approveCount: number;
+  rejectCount: number;
+  previousStreakBeforeMiss: number;
+  hadPenaltyApplied: boolean;
 }
 
 export interface InternalRoundState {
@@ -71,9 +97,22 @@ export interface InternalRoundState {
   phaseEndsAt: number;
   isPaused: boolean;
   pausedAt: number | null;
+  isSuddenDeath: boolean;
+  eligibleCoupleIds: string[] | null;
+  activePowerUpsByCoupleId: Record<string, { shield: boolean; doubleCard: boolean }>;
+  crowdTopCoupleIds: string[];
+  crowdVoteCounts: Record<string, number>;
+  crowdPenaltyText: string | null;
+  activeVeto: InternalTableVeto | null;
+  previousStreaksByCoupleId: Record<string, number>;
   votesByPlayerId: Record<string, InternalVote>;
   wagersByCoupleId: Record<string, boolean | null>;
   results: CoupleRoundResult[];
+}
+
+export interface CustomQuestionEntry {
+  question: Question;
+  authorPlayerId: string;
 }
 
 export interface Room {
@@ -82,8 +121,10 @@ export interface Room {
   config: RoomConfig;
   players: Map<string, InternalPlayer>;
   couples: Map<string, InternalCouple>;
+  customQuestions: CustomQuestionEntry[];
   usedQuestionIds: Set<string>;
   roundSchedule: RoundModifierType[];
+  suddenDeathCount: number;
   currentRound: InternalRoundState | null;
   awards: GameAward[];
   createdAt: number;
@@ -111,6 +152,17 @@ function sanitizeName(raw: string, fallback: string): string {
   return trimmed.length > 0 ? trimmed : fallback;
 }
 
+function sanitizeDeviceId(raw?: string): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim().slice(0, 80);
+  return trimmed.length >= 6 ? trimmed : null;
+}
+
+function clampNumber(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min;
+  return Math.max(min, Math.min(max, Math.round(value)));
+}
+
 export function sanitizeConfig(
   base: RoomConfig,
   patch?: Partial<RoomConfig>
@@ -123,15 +175,7 @@ export function sanitizeConfig(
     };
   }
 
-  const allowedModifiers: RoundModifierType[] = [
-    'NORMAL',
-    'DOUBLE_POINTS',
-    'SPEED_ROUND',
-    'SPICY',
-    'CLIMAO',
-    'SHOT_PENALTY',
-    'ALL_IN',
-  ];
+  const allowedModifiers: RoundModifierType[] = ['NORMAL', ...ALL_SPECIAL_MODIFIERS];
 
   const totalRounds = clampNumber(patch.totalRounds ?? base.totalRounds, 3, 20);
   const answerTimeSeconds = clampNumber(
@@ -142,7 +186,7 @@ export function sanitizeConfig(
   const speedRoundSeconds = clampNumber(
     patch.speedRoundSeconds ?? base.speedRoundSeconds,
     4,
-    8
+    10
   );
   const revealDurationMsPerCouple = clampNumber(
     patch.revealDurationMsPerCouple ?? base.revealDurationMsPerCouple,
@@ -165,6 +209,20 @@ export function sanitizeConfig(
     typeof patch.enableStreakBonus === 'boolean'
       ? patch.enableStreakBonus
       : base.enableStreakBonus;
+  const enablePowerUps =
+    typeof patch.enablePowerUps === 'boolean' ? patch.enablePowerUps : base.enablePowerUps;
+  const enableCustomQuestions =
+    typeof patch.enableCustomQuestions === 'boolean'
+      ? patch.enableCustomQuestions
+      : base.enableCustomQuestions;
+  const enableSuddenDeath =
+    typeof patch.enableSuddenDeath === 'boolean'
+      ? patch.enableSuddenDeath
+      : base.enableSuddenDeath;
+  const enableTableVeto =
+    typeof patch.enableTableVeto === 'boolean'
+      ? patch.enableTableVeto
+      : base.enableTableVeto;
   const autoAdvanceLeaderboard =
     typeof patch.autoAdvanceLeaderboard === 'boolean'
       ? patch.autoAdvanceLeaderboard
@@ -209,22 +267,15 @@ export function sanitizeConfig(
     enableSpicy,
     enableDrinksMode,
     enableStreakBonus,
+    enablePowerUps,
+    enableCustomQuestions,
+    enableSuddenDeath,
+    enableTableVeto,
     enabledModifiers,
     enabledCategories,
     autoAdvanceLeaderboard,
     leaderboardDurationMs,
   };
-}
-
-function clampNumber(value: number, min: number, max: number): number {
-  if (!Number.isFinite(value)) return min;
-  return Math.max(min, Math.min(max, Math.round(value)));
-}
-
-function sanitizeDeviceId(raw?: string): string | null {
-  if (!raw || typeof raw !== 'string') return null;
-  const trimmed = raw.trim().slice(0, 80);
-  return trimmed.length >= 6 ? trimmed : null;
 }
 
 export function createRoom(
@@ -257,8 +308,10 @@ export function createRoom(
     config,
     players: new Map([[host.id, host]]),
     couples: new Map(),
+    customQuestions: [],
     usedQuestionIds: new Set(),
     roundSchedule: [],
+    suddenDeathCount: 0,
     currentRound: null,
     awards: [],
     createdAt: now,
@@ -342,6 +395,46 @@ export function removePlayerFromLobby(
   return true;
 }
 
+export function addCustomQuestion(
+  room: Room,
+  playerId: string,
+  rawText: string
+): { ok: true; count: number } | { ok: false; error: string } {
+  if (room.state !== 'LOBBY') {
+    return { ok: false, error: 'Envie perguntas da galera apenas no Lobby.' };
+  }
+  if (!room.config.enableCustomQuestions) {
+    return { ok: false, error: 'A Caixa Secreta está desativada nesta sala.' };
+  }
+  const player = room.players.get(playerId);
+  if (!player) return { ok: false, error: 'Jogador não encontrado.' };
+
+  const text = (rawText || '').trim().replace(/\s+/g, ' ').slice(0, 140);
+  if (text.length < 8) {
+    return { ok: false, error: 'Escreva uma pergunta com pelo menos 8 caracteres.' };
+  }
+  const byPlayer = room.customQuestions.filter((q) => q.authorPlayerId === playerId).length;
+  if (byPlayer >= 2) {
+    return { ok: false, error: 'Você já enviou 2 perguntas para a Caixa Secreta!' };
+  }
+  if (room.customQuestions.length >= 16) {
+    return { ok: false, error: 'A Caixa Secreta já atingiu o limite de 16 perguntas.' };
+  }
+
+  room.customQuestions.push({
+    authorPlayerId: playerId,
+    question: {
+      id: randomId('cq'),
+      text,
+      category: 'CUSTOM',
+      isSpicy: false,
+      isCustom: true,
+    },
+  });
+  room.lastActivityAt = Date.now();
+  return { ok: true, count: room.customQuestions.length };
+}
+
 export function createCouple(
   room: Room,
   playerId: string,
@@ -373,6 +466,9 @@ export function createCouple(
     isBotCouple: false,
     previousRank: null,
     lastRoundDelta: 0,
+    shieldAvailable: true,
+    doubleCardAvailable: true,
+    vetoAvailable: true,
   };
 
   player.coupleId = couple.id;
@@ -406,7 +502,6 @@ export function joinCouple(
   couple.playerIds.push(player.id);
   player.coupleId = couple.id;
 
-  // Atualiza nome automático se estava com placeholder
   if (couple.name.endsWith(' & ...')) {
     const first = room.players.get(couple.playerIds[0]);
     if (first) {
@@ -434,7 +529,6 @@ export function leaveCouple(
 
   couple.playerIds = couple.playerIds.filter((id) => id !== playerId);
 
-  // Se sobrou apenas 1 jogador bot, remove ele também
   if (couple.playerIds.length === 1) {
     const remaining = room.players.get(couple.playerIds[0]);
     if (remaining?.isBot) {
@@ -568,6 +662,9 @@ export function addBotCouple(
     isBotCouple: true,
     previousRank: null,
     lastRoundDelta: 0,
+    shieldAvailable: true,
+    doubleCardAvailable: true,
+    vetoAvailable: true,
   };
 
   botA.coupleId = couple.id;
@@ -624,6 +721,13 @@ export function getCompleteCouples(room: Room): InternalCouple[] {
   return Array.from(room.couples.values()).filter((c) => c.playerIds.length === 2);
 }
 
+export function getEligibleCouples(room: Room): InternalCouple[] {
+  const complete = getCompleteCouples(room);
+  const eligible = room.currentRound?.eligibleCoupleIds;
+  if (!eligible) return complete;
+  return complete.filter((c) => eligible.includes(c.id));
+}
+
 export function canStartGame(room: Room): { ok: true } | { ok: false; error: string } {
   if (room.state !== 'LOBBY') {
     return { ok: false, error: 'A partida já está em andamento.' };
@@ -652,10 +756,10 @@ export function buildRoundSchedule(config: RoomConfig): RoundModifierType[] {
     return Array.from({ length: total }, () => 'NORMAL');
   }
 
-  // Embaralha e escolhe um finale de alto impacto sem descartar nenhum outro modificador
   const shuffled = [...specials].sort(() => Math.random() - 0.5);
   const finalePriority: RoundModifierType[] = [
     'ALL_IN',
+    'STEAL_POINTS',
     'DOUBLE_POINTS',
     'SHOT_PENALTY',
     'CLIMAO',
@@ -666,31 +770,26 @@ export function buildRoundSchedule(config: RoomConfig): RoundModifierType[] {
   const mandatoryMiddle = shuffled.filter((m) => m !== finale);
   const required = [...mandatoryMiddle, finale];
 
-  // Se houver menos rodadas que modos obrigatórios, prioriza máxima variedade sem repetir
   if (total <= required.length) {
     return required.slice(0, total);
   }
 
-  // Constrói a lista garantindo 100% dos modos selecionados e bom ritmo com rodadas NORMAL
   const extraSlots = total - required.length;
   const schedule: RoundModifierType[] = [];
 
-  // Aquecimento inicial sempre NORMAL quando sobrar pelo menos 1 slot
   let normalsLeft = extraSlots;
   if (normalsLeft >= 1) {
     schedule.push('NORMAL');
     normalsLeft -= 1;
   }
 
-  // Intercala os NORMAL restantes entre os modificadores obrigatórios
-  const slotsBetween = mandatoryMiddle.length + 1; // posições entre cada item + antes do finale
+  const slotsBetween = mandatoryMiddle.length + 1;
   const extraAtPosition = new Array<number>(slotsBetween).fill(0);
   for (let i = 0; i < normalsLeft; i++) {
     extraAtPosition[i % slotsBetween] += 1;
   }
 
   for (let i = 0; i < mandatoryMiddle.length; i++) {
-    // Se ainda sobrou normal extra, coloca antes/entre para evitar muitos especiais colados
     while (extraAtPosition[i] > 0 && i > 0) {
       schedule.push('NORMAL');
       extraAtPosition[i] -= 1;
@@ -714,12 +813,40 @@ export function buildRoundSchedule(config: RoomConfig): RoundModifierType[] {
   return schedule.slice(0, total);
 }
 
+const BINARY_MODIFIERS = new Set<RoundModifierType>([
+  'NORMAL',
+  'DOUBLE_POINTS',
+  'SPEED_ROUND',
+  'SHOT_PENALTY',
+  'ALL_IN',
+  'STEAL_POINTS',
+  'FASTEST_MATCH',
+]);
+
 export function pickNextQuestion(room: Room, modifier: RoundModifierType): Question {
+  // Perguntas da Caixa Secreta têm prioridade em rodadas binárias
+  if (room.config.enableCustomQuestions && BINARY_MODIFIERS.has(modifier)) {
+    const unusedCustom = room.customQuestions
+      .map((c) => c.question)
+      .filter((q) => !room.usedQuestionIds.has(q.id));
+    if (unusedCustom.length > 0 && Math.random() < 0.65) {
+      const picked = unusedCustom[Math.floor(Math.random() * unusedCustom.length)];
+      room.usedQuestionIds.add(picked.id);
+      return picked;
+    }
+  }
+
   let pool: Question[];
   if (modifier === 'SPICY') {
     pool = QUESTIONS.filter((q) => q.isSpicy);
   } else if (modifier === 'CLIMAO') {
     pool = QUESTIONS.filter((q) => q.category === 'CLIMAO');
+  } else if (modifier === 'MULTIPLE_CHOICE') {
+    pool = [...MULTI_CHOICE_QUESTIONS];
+  } else if (modifier === 'CROWD_COUPLE') {
+    pool = [...GROUP_QUESTIONS];
+  } else if (modifier === 'SCALE_1_5') {
+    pool = [...SCALE_QUESTIONS];
   } else {
     const allowedCategories =
       room.config.enabledCategories.length > 0
@@ -739,7 +866,6 @@ export function pickNextQuestion(room: Room, modifier: RoundModifierType): Quest
 
   let available = pool.filter((q) => !room.usedQuestionIds.has(q.id));
   if (available.length === 0) {
-    // Recicla apenas as perguntas deste pool
     for (const q of pool) {
       room.usedQuestionIds.delete(q.id);
     }
@@ -752,7 +878,6 @@ export function pickNextQuestion(room: Room, modifier: RoundModifierType): Quest
 }
 
 export function resetScoresForNewMatch(room: Room): void {
-  // Remove casais incompletos apenas se tiver >= 2 completos? Mantemos no lobby, mas na partida só completos jogam.
   for (const couple of room.couples.values()) {
     couple.score = 0;
     couple.currentStreak = 0;
@@ -762,22 +887,36 @@ export function resetScoresForNewMatch(room: Room): void {
     couple.totalResponseTimeMs = 0;
     couple.previousRank = null;
     couple.lastRoundDelta = 0;
+    couple.shieldAvailable = room.config.enablePowerUps;
+    couple.doubleCardAvailable = room.config.enablePowerUps;
+    couple.vetoAvailable = room.config.enableTableVeto;
   }
   room.awards = [];
   room.currentRound = null;
+  room.suddenDeathCount = 0;
   room.roundSchedule = buildRoundSchedule(room.config);
 }
 
 export function prepareRound(
   room: Room,
   roundNumber: number,
-  now: number = Date.now()
+  now: number = Date.now(),
+  override?: {
+    modifier: RoundModifierType;
+    isSuddenDeath: boolean;
+    eligibleCoupleIds: string[];
+  }
 ): InternalRoundState {
-  const modifier = room.roundSchedule[roundNumber - 1] ?? 'NORMAL';
+  const modifier = override?.modifier ?? room.roundSchedule[roundNumber - 1] ?? 'NORMAL';
   const question = pickNextQuestion(room, modifier);
   const wagersByCoupleId: Record<string, boolean | null> = {};
+  const activePowerUpsByCoupleId: Record<string, { shield: boolean; doubleCard: boolean }> = {};
+  const previousStreaksByCoupleId: Record<string, number> = {};
+
   for (const couple of getCompleteCouples(room)) {
     wagersByCoupleId[couple.id] = modifier === 'ALL_IN' ? null : false;
+    activePowerUpsByCoupleId[couple.id] = { shield: false, doubleCard: false };
+    previousStreaksByCoupleId[couple.id] = couple.currentStreak;
   }
 
   const round: InternalRoundState = {
@@ -789,6 +928,14 @@ export function prepareRound(
     phaseEndsAt: now + INTRO_DURATION_MS,
     isPaused: false,
     pausedAt: null,
+    isSuddenDeath: override?.isSuddenDeath ?? false,
+    eligibleCoupleIds: override?.eligibleCoupleIds ?? null,
+    activePowerUpsByCoupleId,
+    crowdTopCoupleIds: [],
+    crowdVoteCounts: {},
+    crowdPenaltyText: null,
+    activeVeto: null,
+    previousStreaksByCoupleId,
     votesByPlayerId: {},
     wagersByCoupleId,
     results: [],
@@ -798,6 +945,60 @@ export function prepareRound(
   room.currentRound = round;
   room.lastActivityAt = now;
   return round;
+}
+
+export function getTiedFirstPlaceCoupleIds(room: Room): string[] {
+  const board = getLeaderboard(room);
+  if (board.length < 2) return [];
+  const topScore = board[0].score;
+  return board.filter((b) => b.score === topScore).map((b) => b.coupleId);
+}
+
+export function usePowerUp(
+  room: Room,
+  playerId: string,
+  type: 'SHIELD' | 'DOUBLE'
+): { ok: true } | { ok: false; error: string } {
+  if (room.state !== 'ANSWERING' || !room.currentRound) {
+    return { ok: false, error: 'Poderes só podem ser usados durante a pergunta.' };
+  }
+  if (!room.config.enablePowerUps || room.currentRound.isSuddenDeath) {
+    return { ok: false, error: 'Poderes indisponíveis nesta rodada.' };
+  }
+  const player = room.players.get(playerId);
+  if (!player?.coupleId) {
+    return { ok: false, error: 'Você não pertence a um casal.' };
+  }
+  const couple = room.couples.get(player.coupleId);
+  if (!couple || couple.playerIds.length < 2) {
+    return { ok: false, error: 'Casal incompleto.' };
+  }
+
+  const slot = room.currentRound.activePowerUpsByCoupleId[couple.id] ?? {
+    shield: false,
+    doubleCard: false,
+  };
+
+  if (type === 'SHIELD') {
+    if (!couple.shieldAvailable) {
+      return { ok: false, error: 'O Escudo já foi usado nesta partida.' };
+    }
+    couple.shieldAvailable = false;
+    slot.shield = true;
+  } else {
+    if (room.currentRound.modifier === 'CROWD_COUPLE') {
+      return { ok: false, error: 'Coringa 2x não pode ser usado em Qual Casal.' };
+    }
+    if (!couple.doubleCardAvailable) {
+      return { ok: false, error: 'A Carta Coringa 2x já foi usada nesta partida.' };
+    }
+    couple.doubleCardAvailable = false;
+    slot.doubleCard = true;
+  }
+
+  room.currentRound.activePowerUpsByCoupleId[couple.id] = slot;
+  room.lastActivityAt = Date.now();
+  return { ok: true };
 }
 
 export function setCoupleWager(
@@ -823,14 +1024,15 @@ export function setCoupleWager(
 
 export function allCouplesWagered(room: Room): boolean {
   if (!room.currentRound) return false;
-  const complete = getCompleteCouples(room);
-  return complete.every((c) => room.currentRound!.wagersByCoupleId[c.id] !== null);
+  return getEligibleCouples(room).every(
+    (c) => room.currentRound!.wagersByCoupleId[c.id] !== null
+  );
 }
 
 export function submitVote(
   room: Room,
   playerId: string,
-  targetPlayerId: string,
+  targetValue: string,
   nowMs: number = Date.now()
 ): { ok: true } | { ok: false; error: string } {
   if (room.state !== 'ANSWERING' || !room.currentRound) {
@@ -844,11 +1046,34 @@ export function submitVote(
   if (!couple || couple.playerIds.length < 2) {
     return { ok: false, error: 'Casal incompleto.' };
   }
+  if (
+    room.currentRound.eligibleCoupleIds &&
+    !room.currentRound.eligibleCoupleIds.includes(couple.id)
+  ) {
+    return { ok: false, error: 'Seu casal não participa desta Morte Súbita.' };
+  }
   if (room.currentRound.votesByPlayerId[playerId]) {
-    // Idempotente: primeiro voto trava a escolha
     return { ok: true };
   }
-  if (!couple.playerIds.includes(targetPlayerId)) {
+
+  const mod = room.currentRound.modifier;
+  if (mod === 'MULTIPLE_CHOICE') {
+    const idx = Number(targetValue);
+    const maxLen = room.currentRound.question.options?.length ?? 4;
+    if (!Number.isInteger(idx) || idx < 0 || idx >= maxLen) {
+      return { ok: false, error: 'Opção inválida.' };
+    }
+  } else if (mod === 'SCALE_1_5') {
+    const val = Number(targetValue);
+    if (!Number.isInteger(val) || val < 1 || val > 5) {
+      return { ok: false, error: 'Escolha uma nota de 1 a 5.' };
+    }
+  } else if (mod === 'CROWD_COUPLE') {
+    const validIds = getCompleteCouples(room).map((c) => c.id);
+    if (!validIds.includes(targetValue)) {
+      return { ok: false, error: 'Casal inválido.' };
+    }
+  } else if (!couple.playerIds.includes(targetValue)) {
     return { ok: false, error: 'Escolha inválida para este casal.' };
   }
 
@@ -856,7 +1081,7 @@ export function submitVote(
   const answeredAtMs = Math.max(0, nowMs - startRef);
   room.currentRound.votesByPlayerId[playerId] = {
     playerId,
-    targetPlayerId,
+    targetPlayerId: targetValue,
     answeredAtMs,
   };
   room.lastActivityAt = nowMs;
@@ -866,7 +1091,7 @@ export function submitVote(
 export function allActivePlayersVoted(room: Room): boolean {
   if (!room.currentRound) return false;
   const activePlayers: InternalPlayer[] = [];
-  for (const couple of getCompleteCouples(room)) {
+  for (const couple of getEligibleCouples(room)) {
     for (const pid of couple.playerIds) {
       const p = room.players.get(pid);
       if (p && (p.isConnected || p.isBot)) {
@@ -887,49 +1112,148 @@ export function resolveRound(room: Room): CoupleRoundResult[] {
   const round = room.currentRound;
   if (!round) return [];
 
-  // Salva rank anterior antes de atualizar pontos
   const prevBoard = getLeaderboard(room);
   const prevRankMap = new Map(prevBoard.map((e) => [e.coupleId, e.rank]));
+  const prevTopScore = prevBoard.length > 0 ? prevBoard[0].score : 0;
+  const leadersBefore = new Set(
+    prevTopScore > 0 ? prevBoard.filter((e) => e.score === prevTopScore).map((e) => e.coupleId) : []
+  );
 
-  const completeCouples = getCompleteCouples(room);
+  const eligibleCouples = getEligibleCouples(room);
   const results: CoupleRoundResult[] = [];
   const penaltySeedBase = round.roundNumber * 3;
 
-  completeCouples.forEach((couple, idx) => {
+  // Para CROWD_COUPLE: calcula contagem de votos da sala antes do loop
+  round.crowdVoteCounts = {};
+  round.crowdTopCoupleIds = [];
+  round.crowdPenaltyText = null;
+  if (round.modifier === 'CROWD_COUPLE') {
+    for (const vote of Object.values(round.votesByPlayerId)) {
+      round.crowdVoteCounts[vote.targetPlayerId] =
+        (round.crowdVoteCounts[vote.targetPlayerId] ?? 0) + 1;
+    }
+    let maxVotes = 0;
+    for (const count of Object.values(round.crowdVoteCounts)) {
+      if (count > maxVotes) maxVotes = count;
+    }
+    if (maxVotes > 0) {
+      round.crowdTopCoupleIds = Object.entries(round.crowdVoteCounts)
+        .filter(([, count]) => count === maxVotes)
+        .map(([cid]) => cid);
+      if (round.question.roastPenalty) {
+        const names = round.crowdTopCoupleIds
+          .map((cid) => room.couples.get(cid)?.name)
+          .filter(Boolean)
+          .join(' & ');
+        round.crowdPenaltyText = room.config.enableDrinksMode
+          ? `Mais votado: ${names} — 1 gole pela zoeira! 🍻`
+          : `Mais votado: ${names} — defendam-se em 5 segundos! 😂`;
+      }
+    }
+  }
+
+  // Checa previamente se algum não-líder acertou em STEAL_POINTS
+  let nonLeaderMatchedInSteal = false;
+  if (round.modifier === 'STEAL_POINTS') {
+    for (const couple of eligibleCouples) {
+      if (leadersBefore.has(couple.id)) continue;
+      const [idA, idB] = couple.playerIds;
+      const vA = round.votesByPlayerId[idA];
+      const vB = round.votesByPlayerId[idB];
+      if (vA && vB && vA.targetPlayerId === vB.targetPlayerId) {
+        nonLeaderMatchedInSteal = true;
+        break;
+      }
+    }
+  }
+
+  const matchedTimes: { coupleId: string; avgMs: number }[] = [];
+
+  eligibleCouples.forEach((couple, idx) => {
     couple.previousRank = prevRankMap.get(couple.id) ?? null;
+    round.previousStreaksByCoupleId[couple.id] = couple.currentStreak;
 
     const [idA, idB] = couple.playerIds;
     const pA = room.players.get(idA);
     const pB = room.players.get(idB);
     const vA = round.votesByPlayerId[idA];
     const vB = round.votesByPlayerId[idB];
+    const powerUps = round.activePowerUpsByCoupleId[couple.id] ?? {
+      shield: false,
+      doubleCard: false,
+    };
 
-    const matched = Boolean(vA && vB && vA.targetPlayerId === vB.targetPlayerId);
-    const wagered = round.modifier === 'ALL_IN' && round.wagersByCoupleId[couple.id] === true;
+    const avgMs =
+      vA && vB ? Math.round((vA.answeredAtMs + vB.answeredAtMs) / 2) : undefined;
 
+    let matched = false;
     let pointsDelta = 0;
     let streakBonusApplied = false;
     let penaltyText: string | null = null;
+    let shieldSaved = false;
+    let doubleCardApplied = false;
+    let stolenFrom = false;
+    let stolePoint = false;
+    let scaleDiff: number | null = null;
+    const wagered = round.modifier === 'ALL_IN' && round.wagersByCoupleId[couple.id] === true;
+
+    if (round.modifier === 'SCALE_1_5') {
+      if (vA && vB) {
+        scaleDiff = Math.abs(Number(vA.targetPlayerId) - Number(vB.targetPlayerId));
+        if (scaleDiff === 0) {
+          matched = true;
+          pointsDelta = 2;
+        } else if (scaleDiff === 1) {
+          matched = true;
+          pointsDelta = 1;
+        }
+      }
+    } else if (round.modifier === 'CROWD_COUPLE') {
+      const aHit = vA && round.crowdTopCoupleIds.includes(vA.targetPlayerId);
+      const bHit = vB && round.crowdTopCoupleIds.includes(vB.targetPlayerId);
+      const hits = (aHit ? 1 : 0) + (bHit ? 1 : 0);
+      if (hits > 0) {
+        matched = true;
+        pointsDelta = hits;
+      }
+    } else {
+      matched = Boolean(vA && vB && vA.targetPlayerId === vB.targetPlayerId);
+      if (matched) {
+        if (round.modifier === 'DOUBLE_POINTS' || round.modifier === 'SPEED_ROUND' || round.modifier === 'MULTIPLE_CHOICE') {
+          pointsDelta = 2;
+        } else if (round.modifier === 'STEAL_POINTS') {
+          if (!leadersBefore.has(couple.id) && leadersBefore.size > 0) {
+            pointsDelta = 2;
+            stolePoint = true;
+          } else {
+            pointsDelta = leadersBefore.has(couple.id) ? 1 : 2;
+          }
+        } else if (round.modifier === 'ALL_IN') {
+          pointsDelta = wagered ? 2 : 1;
+        } else {
+          pointsDelta = 1;
+        }
+      }
+    }
 
     if (matched) {
+      if (powerUps.doubleCard && round.modifier !== 'CROWD_COUPLE') {
+        pointsDelta *= 2;
+        doubleCardApplied = true;
+      }
+
       couple.correctCount += 1;
       couple.currentStreak += 1;
       if (couple.currentStreak > couple.maxStreak) {
         couple.maxStreak = couple.currentStreak;
       }
-
-      const avgThisRound = ((vA?.answeredAtMs ?? 0) + (vB?.answeredAtMs ?? 0)) / 2;
-      couple.totalResponseTimeMs += Math.round(avgThisRound);
-
-      if (round.modifier === 'DOUBLE_POINTS' || round.modifier === 'SPEED_ROUND') {
-        pointsDelta = 2;
-      } else if (round.modifier === 'ALL_IN') {
-        pointsDelta = wagered ? 2 : 1;
-      } else {
-        pointsDelta = 1;
+      if (typeof avgMs === 'number') {
+        couple.totalResponseTimeMs += avgMs;
+        matchedTimes.push({ coupleId: couple.id, avgMs });
       }
 
       if (
+        !round.isSuddenDeath &&
         room.config.enableStreakBonus &&
         couple.currentStreak > 0 &&
         couple.currentStreak % 3 === 0
@@ -940,28 +1264,64 @@ export function resolveRound(room: Room): CoupleRoundResult[] {
 
       couple.score += pointsDelta;
     } else {
-      couple.currentStreak = 0;
-      if (round.modifier === 'ALL_IN' && wagered) {
-        const before = couple.score;
-        couple.score = Math.max(0, couple.score - 1);
-        pointsDelta = couple.score - before; // -1 ou 0 se já estava em 0
-      } else {
+      if (powerUps.shield) {
+        shieldSaved = true;
         pointsDelta = 0;
-      }
+        // Mantém currentStreak e escapa de perda/shot!
+      } else {
+        couple.currentStreak = 0;
+        if (round.modifier === 'ALL_IN' && wagered) {
+          const before = couple.score;
+          couple.score = Math.max(0, couple.score - 1);
+          pointsDelta = couple.score - before;
+        } else if (
+          round.modifier === 'STEAL_POINTS' &&
+          leadersBefore.has(couple.id) &&
+          nonLeaderMatchedInSteal
+        ) {
+          const before = couple.score;
+          couple.score = Math.max(0, couple.score - 1);
+          pointsDelta = couple.score - before;
+          stolenFrom = pointsDelta < 0;
+        }
 
-      if (round.modifier === 'SHOT_PENALTY') {
-        penaltyText = pickPenalty(room.config.enableDrinksMode, penaltySeedBase + idx);
-        couple.shotsTaken += 1;
+        if (round.modifier === 'SHOT_PENALTY') {
+          penaltyText = pickPenalty(room.config.enableDrinksMode, penaltySeedBase + idx);
+          couple.shotsTaken += 1;
+        }
       }
     }
 
     couple.lastRoundDelta = pointsDelta;
 
-    const formatVoteLabel = (voter: InternalPlayer | undefined, partner: InternalPlayer | undefined, vote?: InternalVote) => {
+    const formatVoteLabel = (
+      voter: InternalPlayer | undefined,
+      partner: InternalPlayer | undefined,
+      vote?: InternalVote
+    ) => {
       if (!vote || !voter) return null;
+      if (round.modifier === 'MULTIPLE_CHOICE') {
+        const optIdx = Number(vote.targetPlayerId);
+        return round.question.options?.[optIdx] ?? `Opção ${optIdx + 1}`;
+      }
+      if (round.modifier === 'SCALE_1_5') {
+        return `Nota ${vote.targetPlayerId}`;
+      }
+      if (round.modifier === 'CROWD_COUPLE') {
+        return room.couples.get(vote.targetPlayerId)?.name ?? 'Casal';
+      }
       if (vote.targetPlayerId === voter.id) return 'Eu';
       return partner ? partner.name.replace(' (Bot)', '') : 'Meu par';
     };
+
+    const canRequestVeto = Boolean(
+      room.config.enableTableVeto &&
+        !matched &&
+        !round.isSuddenDeath &&
+        round.modifier !== 'CROWD_COUPLE' &&
+        couple.vetoAvailable &&
+        eligibleCouples.length >= 2
+    );
 
     results.push({
       coupleId: couple.id,
@@ -971,6 +1331,15 @@ export function resolveRound(room: Room): CoupleRoundResult[] {
       streakBonusApplied,
       wagered,
       penaltyText,
+      fastestBonusApplied: false,
+      avgResponseTimeMs: avgMs,
+      shieldSaved,
+      doubleCardApplied,
+      stolenFrom,
+      stolePoint,
+      scaleDiff,
+      vetoApproved: false,
+      canRequestVeto,
       votes: [
         {
           playerId: idA,
@@ -988,7 +1357,20 @@ export function resolveRound(room: Room): CoupleRoundResult[] {
     });
   });
 
-  // Exibe primeiro os casais que acertaram, depois os que erraram (cria clímax na prenda/shot)
+  // Bônus de Gatilho Mais Rápido em FASTEST_MATCH
+  if (round.modifier === 'FASTEST_MATCH' && matchedTimes.length > 0) {
+    matchedTimes.sort((a, b) => a.avgMs - b.avgMs);
+    const fastestId = matchedTimes[0].coupleId;
+    const couple = room.couples.get(fastestId);
+    const resItem = results.find((r) => r.coupleId === fastestId);
+    if (couple && resItem) {
+      couple.score += 1;
+      couple.lastRoundDelta += 1;
+      resItem.pointsDelta += 1;
+      resItem.fastestBonusApplied = true;
+    }
+  }
+
   results.sort((a, b) => {
     if (a.matched !== b.matched) return a.matched ? -1 : 1;
     return b.pointsDelta - a.pointsDelta;
@@ -996,6 +1378,120 @@ export function resolveRound(room: Room): CoupleRoundResult[] {
 
   round.results = results;
   return results;
+}
+
+export function startTableVeto(
+  room: Room,
+  playerId: string,
+  now: number = Date.now()
+): { ok: true; veto: InternalTableVeto } | { ok: false; error: string } {
+  const round = room.currentRound;
+  if (room.state !== 'REVEAL_SEQUENCE' || !round) {
+    return { ok: false, error: 'Recurso disponível apenas durante a revelação.' };
+  }
+  if (!room.config.enableTableVeto || round.isSuddenDeath) {
+    return { ok: false, error: 'Julgamento da Mesa desativado nesta rodada.' };
+  }
+  const player = room.players.get(playerId);
+  if (!player?.coupleId) {
+    return { ok: false, error: 'Você não pertence a um casal.' };
+  }
+  const couple = room.couples.get(player.coupleId);
+  if (!couple || !couple.vetoAvailable) {
+    return { ok: false, error: 'Seu casal já usou o recurso à mesa nesta partida.' };
+  }
+  const resultItem = round.results.find((r) => r.coupleId === couple.id);
+  if (!resultItem || resultItem.matched) {
+    return { ok: false, error: 'Só é possível recorrer quando o casal erra.' };
+  }
+
+  couple.vetoAvailable = false;
+  resultItem.canRequestVeto = false;
+
+  const veto: InternalTableVeto = {
+    coupleId: couple.id,
+    coupleName: couple.name,
+    votesByPlayerId: {},
+    verdict: null,
+    approveCount: 0,
+    rejectCount: 0,
+    previousStreakBeforeMiss: round.previousStreaksByCoupleId[couple.id] ?? 0,
+    hadPenaltyApplied: Boolean(resultItem.penaltyText),
+  };
+
+  round.activeVeto = veto;
+  round.phaseStartedAt = now;
+  round.phaseEndsAt = now + VETO_DURATION_MS;
+  round.isPaused = false;
+  round.pausedAt = null;
+  room.state = 'TABLE_VETO';
+  room.lastActivityAt = now;
+  return { ok: true, veto };
+}
+
+export function getEligibleJudgePlayers(room: Room): InternalPlayer[] {
+  const veto = room.currentRound?.activeVeto;
+  if (!veto) return [];
+  return Array.from(room.players.values()).filter(
+    (p) => p.coupleId !== veto.coupleId && (p.isConnected || p.isBot)
+  );
+}
+
+export function submitVetoVote(
+  room: Room,
+  playerId: string,
+  approve: boolean
+): { ok: true } | { ok: false; error: string } {
+  const veto = room.currentRound?.activeVeto;
+  if (room.state !== 'TABLE_VETO' || !veto || veto.verdict !== null) {
+    return { ok: false, error: 'Votação da mesa indisponível.' };
+  }
+  const player = room.players.get(playerId);
+  if (!player) return { ok: false, error: 'Jogador não encontrado.' };
+  if (player.coupleId === veto.coupleId) {
+    return { ok: false, error: 'O próprio casal não pode votar no recurso!' };
+  }
+  veto.votesByPlayerId[playerId] = Boolean(approve);
+  veto.approveCount = Object.values(veto.votesByPlayerId).filter(Boolean).length;
+  veto.rejectCount = Object.values(veto.votesByPlayerId).filter((v) => !v).length;
+  room.lastActivityAt = Date.now();
+  return { ok: true };
+}
+
+export function resolveTableVeto(room: Room): 'APPROVED' | 'REJECTED' {
+  const round = room.currentRound;
+  const veto = round?.activeVeto;
+  if (!round || !veto) return 'REJECTED';
+
+  const approveCount = Object.values(veto.votesByPlayerId).filter(Boolean).length;
+  const rejectCount = Object.values(veto.votesByPlayerId).filter((v) => !v).length;
+  veto.approveCount = approveCount;
+  veto.rejectCount = rejectCount;
+  veto.verdict = approveCount > rejectCount ? 'APPROVED' : 'REJECTED';
+
+  if (veto.verdict === 'APPROVED') {
+    const couple = room.couples.get(veto.coupleId);
+    const resItem = round.results.find((r) => r.coupleId === veto.coupleId);
+    if (couple && resItem) {
+      couple.score += 1;
+      couple.correctCount += 1;
+      couple.lastRoundDelta += 1;
+      couple.currentStreak = veto.previousStreakBeforeMiss + 1;
+      if (couple.currentStreak > couple.maxStreak) {
+        couple.maxStreak = couple.currentStreak;
+      }
+      if (veto.hadPenaltyApplied && couple.shotsTaken > 0) {
+        couple.shotsTaken -= 1;
+      }
+      resItem.matched = true;
+      resItem.vetoApproved = true;
+      resItem.pointsDelta += 1;
+      resItem.penaltyText = null;
+      resItem.canRequestVeto = false;
+    }
+  }
+
+  return veto.verdict;
 }
 
 export function getLeaderboard(room: Room): LeaderboardEntry[] {
@@ -1034,7 +1530,6 @@ export function computeAwards(room: Room): GameAward[] {
   if (board.length === 0) return [];
   const awards: GameAward[] = [];
 
-  // Casal Telepático (maior streak)
   const bestStreak = [...board].sort((a, b) => b.maxStreak - a.maxStreak)[0];
   if (bestStreak && bestStreak.maxStreak >= 2) {
     awards.push({
@@ -1047,7 +1542,6 @@ export function computeAwards(room: Room): GameAward[] {
     });
   }
 
-  // Mais Rápidos no Gatilho
   const withMatches = board.filter((b) => b.correctCount > 0 && b.avgResponseTimeMs > 0);
   if (withMatches.length > 0) {
     const fastest = [...withMatches].sort(
@@ -1063,7 +1557,6 @@ export function computeAwards(room: Room): GameAward[] {
     });
   }
 
-  // Campeões do Shot / Prenda
   const withShots = board.filter((b) => b.shotsTaken > 0);
   if (withShots.length > 0) {
     const drinker = [...withShots].sort((a, b) => b.shotsTaken - a.shotsTaken)[0];
@@ -1085,7 +1578,6 @@ export function computeAwards(room: Room): GameAward[] {
     });
   }
 
-  // Maior número de acertos
   const mostAccurate = [...board].sort((a, b) => b.correctCount - a.correctCount)[0];
   if (mostAccurate && mostAccurate.correctCount > 0) {
     awards.push({
@@ -1144,6 +1636,9 @@ export function getPublicRoomState(
     shotsTaken: c.shotsTaken,
     totalResponseTimeMs: c.totalResponseTimeMs,
     isBotCouple: c.isBotCouple,
+    shieldAvailable: c.shieldAvailable,
+    doubleCardAvailable: c.doubleCardAvailable,
+    vetoAvailable: c.vetoAvailable,
   }));
 
   let currentRound: PublicRoundState | null = null;
@@ -1152,10 +1647,30 @@ export function getPublicRoomState(
     const hideQuestion = room.state === 'ROUND_INTRO' || room.state === 'WAGER';
     const revealVotes =
       room.state === 'REVEAL_SEQUENCE' ||
+      room.state === 'TABLE_VETO' ||
       room.state === 'LEADERBOARD' ||
       room.state === 'GAME_OVER';
 
     const myVote = forPlayerId ? r.votesByPlayerId[forPlayerId] : undefined;
+
+    let activeVeto: PublicTableVeto | null = null;
+    if (r.activeVeto) {
+      const judges = getEligibleJudgePlayers(room);
+      const myVetoVote =
+        forPlayerId && Object.prototype.hasOwnProperty.call(r.activeVeto.votesByPlayerId, forPlayerId)
+          ? r.activeVeto.votesByPlayerId[forPlayerId]
+          : null;
+      activeVeto = {
+        coupleId: r.activeVeto.coupleId,
+        coupleName: r.activeVeto.coupleName,
+        votesCount: Object.keys(r.activeVeto.votesByPlayerId).length,
+        eligibleJudgesCount: judges.length,
+        myVote: myVetoVote,
+        verdict: r.activeVeto.verdict,
+        approveCount: r.activeVeto.approveCount,
+        rejectCount: r.activeVeto.rejectCount,
+      };
+    }
 
     currentRound = {
       roundNumber: r.roundNumber,
@@ -1167,6 +1682,13 @@ export function getPublicRoomState(
       phaseEndsAt: r.phaseEndsAt,
       isPaused: r.isPaused,
       pausedAt: r.pausedAt,
+      isSuddenDeath: r.isSuddenDeath,
+      eligibleCoupleIds: r.eligibleCoupleIds ? [...r.eligibleCoupleIds] : null,
+      activePowerUpsByCoupleId: { ...r.activePowerUpsByCoupleId },
+      crowdTopCoupleIds: [...r.crowdTopCoupleIds],
+      crowdVoteCounts: { ...r.crowdVoteCounts },
+      crowdPenaltyText: r.crowdPenaltyText,
+      activeVeto,
       votedPlayerIds: Object.keys(r.votesByPlayerId),
       myVotedTargetId: myVote ? myVote.targetPlayerId : null,
       wagersByCoupleId: { ...r.wagersByCoupleId },
@@ -1192,5 +1714,6 @@ export function getPublicRoomState(
     awards: room.awards,
     totalRoundsPlanned: room.roundSchedule.length || room.config.totalRounds,
     hostPlayerId: host?.id ?? null,
+    customQuestionsCount: room.customQuestions.length,
   };
 }

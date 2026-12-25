@@ -1,28 +1,25 @@
 import { useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   Bot,
   Crown,
   Heart,
   LogOut,
+  MailPlus,
   Play,
   Plus,
   QrCode,
+  Send,
   Settings2,
   Trash2,
+  Tv,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react';
-import {
-  CATEGORY_LABELS,
-  MODIFIER_META,
-  NON_SPICY_CATEGORIES,
-  PublicRoomState,
-  QuestionCategory,
-  RoomConfig,
-  RoundModifierType,
-} from '@shared/types';
+import { PublicRoomState, RoomConfig } from '@shared/types';
 import { QRShareModal } from '../components/QRShareModal';
+import { RoomConfigPanel } from '../components/RoomConfigPanel';
 
 interface Props {
   room: PublicRoomState;
@@ -31,20 +28,13 @@ interface Props {
   onJoinCouple: (coupleId: string) => void;
   onLeaveCouple: () => void;
   onUpdateConfig: (patch: Partial<RoomConfig>) => void;
+  onAddCustomQuestion: (text: string) => void;
   onAddBotPartner: (coupleId: string) => void;
   onAddBotCouple: () => void;
   onRemoveBotCouple: (coupleId: string) => void;
   onStartGame: () => void;
   onLeaveRoom: () => void;
 }
-
-const TOGGLEABLE_MODIFIERS: RoundModifierType[] = [
-  'DOUBLE_POINTS',
-  'SPEED_ROUND',
-  'CLIMAO',
-  'SHOT_PENALTY',
-  'ALL_IN',
-];
 
 export function LobbyScreen({
   room,
@@ -53,6 +43,7 @@ export function LobbyScreen({
   onJoinCouple,
   onLeaveCouple,
   onUpdateConfig,
+  onAddCustomQuestion,
   onAddBotPartner,
   onAddBotCouple,
   onRemoveBotCouple,
@@ -60,6 +51,8 @@ export function LobbyScreen({
   onLeaveRoom,
 }: Props) {
   const [shareOpen, setShareOpen] = useState(false);
+  const [customOpen, setCustomOpen] = useState(false);
+  const [customText, setCustomText] = useState('');
   const [mobileTab, setMobileTab] = useState<'couples' | 'rules'>('couples');
   const [coupleName, setCoupleName] = useState('');
 
@@ -71,43 +64,23 @@ export function LobbyScreen({
   const unassignedPlayers = room.players.filter((p) => !p.coupleId && !p.isBot);
   const botCouplesCount = room.couples.filter((c) => c.isBotCouple).length;
 
-  const toggleModifier = (mod: RoundModifierType) => {
-    if (!isHost) return;
-    const has = room.config.enabledModifiers.includes(mod);
-    const next = has
-      ? room.config.enabledModifiers.filter((m) => m !== mod)
-      : [...room.config.enabledModifiers, mod];
-    onUpdateConfig({ enabledModifiers: next });
+  const openTvMode = () => {
+    window.open(`${window.location.origin}/?tv=${encodeURIComponent(room.code)}`, '_blank');
   };
 
-  const toggleSpicy = () => {
-    if (!isHost) return;
-    const next = !room.config.enableSpicy;
-    const nextMods = next
-      ? Array.from(new Set([...room.config.enabledModifiers, 'SPICY' as RoundModifierType]))
-      : room.config.enabledModifiers.filter((m) => m !== 'SPICY');
-    onUpdateConfig({ enableSpicy: next, enabledModifiers: nextMods });
+  const handleSendCustom = () => {
+    const trimmed = customText.trim();
+    if (trimmed.length < 8) return;
+    onAddCustomQuestion(trimmed);
+    setCustomText('');
+    setCustomOpen(false);
   };
-
-  const toggleCategory = (cat: QuestionCategory) => {
-    if (!isHost) return;
-    const has = room.config.enabledCategories.includes(cat);
-    if (has && room.config.enabledCategories.length <= 1) return; // mantém ao menos 1 tema
-    const next = has
-      ? room.config.enabledCategories.filter((c) => c !== cat)
-      : [...room.config.enabledCategories, cat];
-    onUpdateConfig({ enabledCategories: next });
-  };
-
-  const activeSpecialsCount = room.config.enabledModifiers.filter(
-    (m) => m !== 'NORMAL' && (m !== 'SPICY' || room.config.enableSpicy)
-  ).length;
 
   return (
     <div className="h-full flex flex-col px-4 py-2.5 safe-pt safe-pb max-w-lg md:max-w-4xl mx-auto overflow-hidden gap-2.5">
       {/* Top Bar */}
       <header className="shrink-0 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
           <div className="flex items-baseline gap-1.5">
             <span className="text-[10px] uppercase tracking-widest text-slate-400 font-bold">
               Sala
@@ -118,10 +91,18 @@ export function LobbyScreen({
           </div>
           <button
             onClick={() => setShareOpen(true)}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-pink-500/20 border border-pink-400/40 text-pink-200 text-xs font-bold hover:bg-pink-500/30 active:scale-95 transition cursor-pointer shrink-0"
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-pink-500/20 border border-pink-400/40 text-pink-200 text-xs font-bold hover:bg-pink-500/30 active:scale-95 transition cursor-pointer shrink-0"
           >
             <QrCode className="w-3.5 h-3.5" />
-            <span>Convidar</span>
+            <span>QR</span>
+          </button>
+          <button
+            onClick={openTvMode}
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-violet-500/20 border border-violet-400/40 text-violet-200 text-xs font-bold hover:bg-violet-500/30 active:scale-95 transition cursor-pointer shrink-0"
+            title="Abrir modo telão / TV em nova aba"
+          >
+            <Tv className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Modo TV</span>
           </button>
         </div>
 
@@ -162,7 +143,7 @@ export function LobbyScreen({
         </button>
       </div>
 
-      {/* Área Central (1 aba no mobile, 2 colunas lado a lado em md+) */}
+      {/* Área Central */}
       <div className="flex-1 min-h-0 md:grid md:grid-cols-2 md:gap-4 flex flex-col">
         {/* Painel de Casais */}
         <section
@@ -170,14 +151,14 @@ export function LobbyScreen({
             mobileTab === 'couples' ? 'flex-1' : 'hidden md:flex'
           }`}
         >
-          <div className="shrink-0 flex items-center justify-between mb-2.5">
-            <div className="flex items-center gap-2">
-              <Heart className="w-4 h-4 text-pink-400 fill-pink-400" />
-              <h3 className="font-display text-base font-extrabold">
+          <div className="shrink-0 flex items-center justify-between mb-2.5 gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Heart className="w-4 h-4 text-pink-400 fill-pink-400 shrink-0" />
+              <h3 className="font-display text-base font-extrabold truncate">
                 Casais ({completeCouplesCount}/{Math.max(2, room.couples.length)})
               </h3>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 shrink-0">
               {isHost && (
                 <button
                   onClick={onAddBotCouple}
@@ -306,7 +287,6 @@ export function LobbyScreen({
             })}
           </div>
 
-          {/* Rodapé do painel: Criar Casal + Sem casal */}
           <div className="shrink-0 mt-2.5 space-y-2">
             {!myCouple && room.couples.length < 8 && (
               <div className="flex gap-2">
@@ -331,8 +311,25 @@ export function LobbyScreen({
               </div>
             )}
 
+            {/* Caixa Secreta de Perguntas */}
+            {room.config.enableCustomQuestions && (
+              <button
+                type="button"
+                onClick={() => setCustomOpen(true)}
+                className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-100 text-xs font-bold hover:bg-amber-500/20 active:scale-[0.99] transition cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <MailPlus className="w-4 h-4 text-amber-300" />
+                  Caixa Secreta (enviar pergunta anônima)
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-amber-400/25 text-amber-200 text-[10px]">
+                  {room.customQuestionsCount}
+                </span>
+              </button>
+            )}
+
             {unassignedPlayers.length > 0 && (
-              <div className="pt-2 border-t border-white/10">
+              <div className="pt-1.5 border-t border-white/10">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1 mb-1">
                   <Users className="w-3 h-3" /> Sem casal ({unassignedPlayers.length})
                 </span>
@@ -359,7 +356,7 @@ export function LobbyScreen({
             mobileTab === 'rules' ? 'flex-1' : 'hidden md:flex'
           }`}
         >
-          <div className="shrink-0 flex items-center justify-between mb-2.5">
+          <div className="shrink-0 flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
               <Settings2 className="w-4 h-4 text-amber-400" />
               <h3 className="font-display text-base font-extrabold">
@@ -367,188 +364,21 @@ export function LobbyScreen({
               </h3>
             </div>
             <span className="text-[11px] font-bold text-slate-400">
-              {room.config.totalRounds} rodadas • {room.config.answerTimeSeconds}s
+              {room.config.totalRounds} rod. • {room.config.answerTimeSeconds}s
             </span>
           </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pr-0.5">
-            {/* Nº de rodadas */}
-            <div>
-              <span className="text-[11px] font-bold text-slate-300 block mb-1.5">
-                Quantidade de rodadas
-              </span>
-              <div className="grid grid-cols-5 gap-1.5">
-                {[5, 8, 10, 12, 15].map((n) => (
-                  <button
-                    key={n}
-                    disabled={!isHost}
-                    onClick={() => onUpdateConfig({ totalRounds: n })}
-                    className={`py-1.5 rounded-xl font-display font-bold text-sm transition cursor-pointer disabled:cursor-default ${
-                      room.config.totalRounds === n
-                        ? 'bg-pink-500 text-white shadow'
-                        : 'bg-white/5 text-slate-300 hover:bg-white/10'
-                    }`}
-                  >
-                    {n}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Tempo */}
-            <div>
-              <span className="text-[11px] font-bold text-slate-300 block mb-1.5">
-                Tempo para pensar
-              </span>
-              <div className="grid grid-cols-4 gap-1.5">
-                {[8, 12, 15, 30].map((s) => (
-                  <button
-                    key={s}
-                    disabled={!isHost}
-                    onClick={() => onUpdateConfig({ answerTimeSeconds: s })}
-                    className={`py-1.5 rounded-xl font-bold text-sm transition cursor-pointer disabled:cursor-default ${
-                      room.config.answerTimeSeconds === s
-                        ? 'bg-violet-500 text-white shadow'
-                        : 'bg-white/5 text-slate-300 hover:bg-white/10'
-                    }`}
-                  >
-                    {s}s
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Toggles principais */}
-            <div className="grid grid-cols-1 gap-1.5">
-              <ToggleRow
-                emoji="🌶️"
-                label="Rodadas Picantes (+18)"
-                desc="Perguntas quentes nas rodadas especiais"
-                checked={room.config.enableSpicy}
-                disabled={!isHost}
-                onToggle={toggleSpicy}
-              />
-              <ToggleRow
-                emoji={room.config.enableDrinksMode ? '🥃' : '🎭'}
-                label={room.config.enableDrinksMode ? 'Modo Shots (com bebida)' : 'Modo Prendas (sem álcool)'}
-                desc={
-                  room.config.enableDrinksMode
-                    ? 'Quem errar toma shot/gole'
-                    : 'Quem errar paga prenda sem álcool'
-                }
-                checked={room.config.enableDrinksMode}
-                disabled={!isHost}
-                onToggle={() =>
-                  onUpdateConfig({ enableDrinksMode: !room.config.enableDrinksMode })
-                }
-              />
-              <ToggleRow
-                emoji="🔥"
-                label="Bônus de Sequência"
-                desc="A cada 3 acertos seguidos = +1 pt extra (3º, 6º, 9º...)"
-                checked={room.config.enableStreakBonus}
-                disabled={!isHost}
-                onToggle={() =>
-                  onUpdateConfig({ enableStreakBonus: !room.config.enableStreakBonus })
-                }
-              />
-            </div>
-
-            {/* Modificadores */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-bold text-slate-300">
-                  Dinâmicas especiais garantidas ({activeSpecialsCount})
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                <button
-                  disabled={!isHost}
-                  onClick={toggleSpicy}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer disabled:cursor-default ${
-                    room.config.enableSpicy
-                      ? 'text-white'
-                      : 'bg-white/5 border-white/10 text-slate-500'
-                  }`}
-                  style={
-                    room.config.enableSpicy
-                      ? {
-                          backgroundColor: `${MODIFIER_META.SPICY.color}28`,
-                          borderColor: `${MODIFIER_META.SPICY.color}88`,
-                        }
-                      : undefined
-                  }
-                >
-                  <span>{MODIFIER_META.SPICY.emoji}</span>
-                  <span>{MODIFIER_META.SPICY.shortLabel}</span>
-                </button>
-                {TOGGLEABLE_MODIFIERS.map((mod) => {
-                  const active = room.config.enabledModifiers.includes(mod);
-                  const meta = MODIFIER_META[mod];
-                  return (
-                    <button
-                      key={mod}
-                      disabled={!isHost}
-                      onClick={() => toggleModifier(mod)}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer disabled:cursor-default ${
-                        active
-                          ? 'text-white'
-                          : 'bg-white/5 border-white/10 text-slate-500'
-                      }`}
-                      style={
-                        active
-                          ? {
-                              backgroundColor: `${meta.color}28`,
-                              borderColor: `${meta.color}88`,
-                            }
-                          : undefined
-                      }
-                    >
-                      <span>{meta.emoji}</span>
-                      <span>{meta.shortLabel}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              {activeSpecialsCount > room.config.totalRounds && (
-                <p className="text-[10px] text-amber-300 mt-1.5 font-semibold">
-                  Você ativou {activeSpecialsCount} dinâmicas para {room.config.totalRounds} rodadas. Aumente as rodadas para todas aparecerem!
-                </p>
-              )}
-            </div>
-
-            {/* Temas das perguntas */}
-            <div>
-              <span className="text-[11px] font-bold text-slate-300 block mb-1.5">
-                Temas das perguntas ({room.config.enabledCategories.length})
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {NON_SPICY_CATEGORIES.map((cat) => {
-                  const active = room.config.enabledCategories.includes(cat);
-                  const meta = CATEGORY_LABELS[cat];
-                  return (
-                    <button
-                      key={cat}
-                      disabled={!isHost}
-                      onClick={() => toggleCategory(cat)}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer disabled:cursor-default ${
-                        active
-                          ? 'bg-violet-500/25 border-violet-400/70 text-white'
-                          : 'bg-white/5 border-white/10 text-slate-500'
-                      }`}
-                    >
-                      <span>{meta.emoji}</span>
-                      <span>{meta.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+          <div className="flex-1 min-h-0 overflow-y-auto pr-0.5">
+            <RoomConfigPanel
+              config={room.config}
+              disabled={!isHost}
+              onChange={onUpdateConfig}
+            />
           </div>
         </section>
       </div>
 
-      {/* Footer Ancorado no Fluxo Flex */}
+      {/* Footer Fixo */}
       <div className="shrink-0">
         {isHost ? (
           <button
@@ -573,50 +403,58 @@ export function LobbyScreen({
         onClose={() => setShareOpen(false)}
         roomCode={room.code}
       />
-    </div>
-  );
-}
 
-function ToggleRow({
-  emoji,
-  label,
-  desc,
-  checked,
-  disabled,
-  onToggle,
-}: {
-  emoji: string;
-  label: string;
-  desc: string;
-  checked: boolean;
-  disabled: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onToggle}
-      className="flex items-center justify-between gap-2.5 p-2.5 rounded-2xl bg-white/5 border border-white/10 text-left cursor-pointer disabled:cursor-default hover:bg-white/[0.07] transition"
-    >
-      <div className="flex items-center gap-2 min-w-0">
-        <span className="text-lg">{emoji}</span>
-        <div className="min-w-0">
-          <div className="text-xs font-bold text-white truncate">{label}</div>
-          <div className="text-[10px] text-slate-400 leading-tight truncate">{desc}</div>
-        </div>
-      </div>
-      <div
-        className={`w-10 h-5 rounded-full p-0.5 transition shrink-0 ${
-          checked ? 'bg-pink-500' : 'bg-white/15'
-        }`}
-      >
-        <div
-          className={`w-4 h-4 rounded-full bg-white shadow transition-transform ${
-            checked ? 'translate-x-5' : 'translate-x-0'
-          }`}
-        />
-      </div>
-    </button>
+      {/* Modal Caixa Secreta */}
+      <AnimatePresence>
+        {customOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+            onClick={() => setCustomOpen(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.92, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.92, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="glass-card w-full max-w-sm rounded-3xl p-5 space-y-3"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="font-display text-lg font-extrabold flex items-center gap-1.5">
+                  💌 Caixa Secreta
+                </h3>
+                <button
+                  onClick={() => setCustomOpen(false)}
+                  className="p-1.5 rounded-xl bg-white/10 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <p className="text-xs text-slate-300">
+                Envie uma pergunta anônima sobre os casais (até 2 por jogador). Ela entra no meio da partida!
+              </p>
+              <textarea
+                rows={3}
+                maxLength={140}
+                value={customText}
+                onChange={(e) => setCustomText(e.target.value)}
+                placeholder="Ex.: Quem do casal quase perdeu o voo na última viagem?"
+                className="w-full rounded-2xl bg-black/35 border border-white/15 p-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 resize-none"
+              />
+              <button
+                onClick={handleSendCustom}
+                disabled={customText.trim().length < 8}
+                className="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-pink-500 font-display font-extrabold text-sm flex items-center justify-center gap-2 disabled:opacity-40 cursor-pointer active:scale-[0.98] transition"
+              >
+                <Send className="w-4 h-4" />
+                Enviar na Caixa Secreta
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }

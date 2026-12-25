@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FastForward, Flame, HeartHandshake, Pause, Play, XCircle } from 'lucide-react';
+import { FastForward, Flame, HeartHandshake, Pause, Play, Scale, Shield, XCircle } from 'lucide-react';
 import { PublicRoomState } from '@shared/types';
 import { ModifierBadge } from '../components/ModifierBadge';
 import { ReactionBar } from '../components/ReactionOverlay';
@@ -12,6 +12,7 @@ interface Props {
   getServerNow: () => number;
   onSkip: () => void;
   onTogglePause: () => void;
+  onRequestVeto: () => void;
   onReaction: (emoji: string) => void;
   onMatchSound: () => void;
   onMissSound: () => void;
@@ -23,6 +24,7 @@ export function RevealScreen({
   getServerNow,
   onSkip,
   onTogglePause,
+  onRequestVeto,
   onReaction,
   onMatchSound,
   onMissSound,
@@ -67,13 +69,17 @@ export function RevealScreen({
 
   if (!round || !current) return null;
 
+  const isMyCurrentCard = current.coupleId === me?.coupleId;
+
   return (
     <div
       className="h-full flex flex-col justify-between px-4 py-3 safe-pb max-w-lg mx-auto overflow-hidden gap-2"
       style={{
         background: current.matched
           ? 'radial-gradient(circle at 50% 40%, rgba(16,185,129,0.22) 0%, transparent 65%)'
-          : 'radial-gradient(circle at 50% 40%, rgba(239,68,68,0.2) 0%, transparent 65%)',
+          : current.shieldSaved
+            ? 'radial-gradient(circle at 50% 40%, rgba(6,182,212,0.22) 0%, transparent 65%)'
+            : 'radial-gradient(circle at 50% 40%, rgba(239,68,68,0.2) 0%, transparent 65%)',
       }}
     >
       {/* Header */}
@@ -85,7 +91,6 @@ export function RevealScreen({
           </span>
         </div>
 
-        {/* Barra de segmentos */}
         <div className="flex gap-1.5">
           {results.map((r, i) => (
             <div
@@ -94,16 +99,26 @@ export function RevealScreen({
                 i < activeIndex
                   ? r.matched
                     ? 'bg-emerald-400'
-                    : 'bg-rose-400'
+                    : r.shieldSaved
+                      ? 'bg-cyan-400'
+                      : 'bg-rose-400'
                   : i === activeIndex
                     ? r.matched
                       ? 'bg-emerald-300 shadow-[0_0_10px_rgba(52,211,153,0.8)]'
-                      : 'bg-rose-300 shadow-[0_0_10px_rgba(251,113,133,0.8)]'
+                      : r.shieldSaved
+                        ? 'bg-cyan-300'
+                        : 'bg-rose-300 shadow-[0_0_10px_rgba(251,113,133,0.8)]'
                     : 'bg-white/15'
               }`}
             />
           ))}
         </div>
+
+        {round.crowdPenaltyText && (
+          <div className="text-center text-[11px] font-bold px-3 py-1 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-100">
+            🏆 {round.crowdPenaltyText}
+          </div>
+        )}
 
         {round.question && (
           <p className="text-center text-xs text-slate-300 line-clamp-2">
@@ -112,7 +127,7 @@ export function RevealScreen({
         )}
       </div>
 
-      {/* Card Animado do Casal Atual */}
+      {/* Card Animado */}
       <div className="flex-1 min-h-0 flex items-center justify-center">
         <AnimatePresence mode="wait">
           <motion.div
@@ -121,41 +136,53 @@ export function RevealScreen({
             animate={{ scale: 1, opacity: 1, rotate: 0 }}
             exit={{ scale: 1.06, opacity: 0, y: -20 }}
             transition={{ type: 'spring', stiffness: 280, damping: 22 }}
-            className={`w-full max-h-full overflow-y-auto rounded-3xl p-[clamp(0.9rem,2.4vh,1.5rem)] text-center border-2 glass-card ${
+            className={`w-full max-h-full overflow-y-auto rounded-3xl p-[clamp(0.85rem,2.2vh,1.4rem)] text-center border-2 glass-card ${
               current.matched
                 ? 'border-emerald-400/70 shadow-[0_0_50px_rgba(16,185,129,0.28)]'
-                : 'border-rose-400/60 shadow-[0_0_50px_rgba(239,68,68,0.25)]'
+                : current.shieldSaved
+                  ? 'border-cyan-400/70 shadow-[0_0_50px_rgba(6,182,212,0.25)]'
+                  : 'border-rose-400/60 shadow-[0_0_50px_rgba(239,68,68,0.25)]'
             }`}
           >
-            <div className="flex items-center justify-center mb-2">
+            <div className="flex items-center justify-center mb-1.5">
               {current.matched ? (
-                <div className="w-[clamp(2.75rem,7vh,3.75rem)] h-[clamp(2.75rem,7vh,3.75rem)] rounded-full bg-emerald-500/25 border border-emerald-300/60 flex items-center justify-center">
-                  <HeartHandshake className="w-7 h-7 text-emerald-300" />
+                <div className="w-[clamp(2.5rem,6.5vh,3.5rem)] h-[clamp(2.5rem,6.5vh,3.5rem)] rounded-full bg-emerald-500/25 border border-emerald-300/60 flex items-center justify-center">
+                  <HeartHandshake className="w-6 h-6 text-emerald-300" />
+                </div>
+              ) : current.shieldSaved ? (
+                <div className="w-[clamp(2.5rem,6.5vh,3.5rem)] h-[clamp(2.5rem,6.5vh,3.5rem)] rounded-full bg-cyan-500/25 border border-cyan-300/60 flex items-center justify-center">
+                  <Shield className="w-6 h-6 text-cyan-300" />
                 </div>
               ) : (
-                <div className="w-[clamp(2.75rem,7vh,3.75rem)] h-[clamp(2.75rem,7vh,3.75rem)] rounded-full bg-rose-500/25 border border-rose-300/60 flex items-center justify-center">
-                  <XCircle className="w-7 h-7 text-rose-300" />
+                <div className="w-[clamp(2.5rem,6.5vh,3.5rem)] h-[clamp(2.5rem,6.5vh,3.5rem)] rounded-full bg-rose-500/25 border border-rose-300/60 flex items-center justify-center">
+                  <XCircle className="w-6 h-6 text-rose-300" />
                 </div>
               )}
             </div>
 
-            <h2 className="font-display text-[clamp(1.35rem,3.6vh,1.9rem)] font-black text-white mb-1 leading-tight">
+            <h2 className="font-display text-[clamp(1.3rem,3.4vh,1.8rem)] font-black text-white mb-1 leading-tight">
               {current.coupleName}
             </h2>
 
-            <div className="flex items-center justify-center gap-2 mb-3.5">
+            <div className="flex items-center justify-center gap-2 mb-2.5 flex-wrap">
               <span
-                className={`px-3 py-0.5 rounded-full text-xs sm:text-sm font-black tracking-wide ${
+                className={`px-3 py-0.5 rounded-full text-xs font-black tracking-wide ${
                   current.matched
                     ? 'bg-emerald-500 text-slate-950'
-                    : 'bg-rose-500 text-white'
+                    : current.shieldSaved
+                      ? 'bg-cyan-400 text-slate-950'
+                      : 'bg-rose-500 text-white'
                 }`}
               >
-                {current.matched ? 'MATCH!' : 'NÃO BATEU!'}
+                {current.matched
+                  ? 'MATCH!'
+                  : current.shieldSaved
+                    ? 'SALVO PELO ESCUDO!'
+                    : 'NÃO BATEU!'}
               </span>
 
               <span
-                className={`px-3 py-0.5 rounded-full font-display font-black text-xs sm:text-sm ${
+                className={`px-3 py-0.5 rounded-full font-display font-black text-xs ${
                   current.pointsDelta > 0
                     ? 'bg-amber-400 text-slate-950'
                     : current.pointsDelta < 0
@@ -169,20 +196,46 @@ export function RevealScreen({
               </span>
             </div>
 
-            {current.streakBonusApplied && (
-              <div className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-orange-500/25 border border-orange-400/50 text-orange-200 text-xs font-bold mb-2.5">
-                <Flame className="w-3.5 h-3.5" />
-                Bônus 3x seguidas (+1 pt)
-              </div>
-            )}
+            {/* Selos de efeitos */}
+            <div className="flex items-center justify-center gap-1.5 flex-wrap mb-2.5">
+              {current.streakBonusApplied && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-orange-500/25 border border-orange-400/50 text-orange-200 text-[11px] font-bold">
+                  <Flame className="w-3 h-3" /> Bônus 3x (+1)
+                </span>
+              )}
+              {current.fastestBonusApplied && (
+                <span className="px-2.5 py-0.5 rounded-full bg-violet-500/30 border border-violet-300/60 text-violet-100 text-[11px] font-bold">
+                  ⚡ Mais Rápidos (+1)
+                </span>
+              )}
+              {current.doubleCardApplied && (
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-500/30 border border-amber-300/60 text-amber-100 text-[11px] font-bold">
+                  🃏 Coringa 2x!
+                </span>
+              )}
+              {current.stolePoint && (
+                <span className="px-2.5 py-0.5 rounded-full bg-red-500/25 border border-red-300/50 text-red-100 text-[11px] font-bold">
+                  🏴‍☠️ Rouba-Pontos!
+                </span>
+              )}
+              {current.stolenFrom && (
+                <span className="px-2.5 py-0.5 rounded-full bg-rose-600/35 border border-rose-300/60 text-rose-100 text-[11px] font-bold">
+                  🏴‍☠️ Perdeu 1 pt pro grupo!
+                </span>
+              )}
+              {current.vetoApproved && (
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/30 border border-emerald-300/60 text-emerald-100 text-[11px] font-bold">
+                  ⚖️ Aprovado pela Mesa!
+                </span>
+              )}
+              {isPaused && (
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-500/25 border border-amber-400/50 text-amber-200 text-[11px] font-bold">
+                  Pausado 💬
+                </span>
+              )}
+            </div>
 
-            {isPaused && (
-              <div className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-amber-500/25 border border-amber-400/50 text-amber-200 text-xs font-bold mb-2.5 ml-1.5">
-                Pausado para debate 💬
-              </div>
-            )}
-
-            {/* O que cada um disse */}
+            {/* Votos */}
             <div className="grid grid-cols-2 gap-2 text-left">
               {current.votes.map((v) => (
                 <div
@@ -193,7 +246,7 @@ export function RevealScreen({
                     {v.playerName} disse:
                   </div>
                   <div
-                    className={`font-display text-base sm:text-lg font-extrabold truncate mt-0.5 ${
+                    className={`font-display text-sm sm:text-base font-extrabold truncate mt-0.5 ${
                       v.chosenLabel ? 'text-white' : 'text-rose-300'
                     }`}
                   >
@@ -203,16 +256,27 @@ export function RevealScreen({
               ))}
             </div>
 
-            {/* Prenda / Shot */}
             {current.penaltyText && (
               <motion.div
                 initial={{ scale: 0.9, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ delay: 0.2 }}
-                className="mt-3 rounded-2xl bg-purple-500/25 border border-purple-400/60 p-2.5 text-purple-100 font-bold text-xs sm:text-sm"
+                className="mt-2.5 rounded-2xl bg-purple-500/25 border border-purple-400/60 p-2.5 text-purple-100 font-bold text-xs sm:text-sm"
               >
                 {current.penaltyText}
               </motion.div>
+            )}
+
+            {/* Botão Recorrer à Mesa */}
+            {isMyCurrentCard && current.canRequestVeto && (
+              <button
+                type="button"
+                onClick={onRequestVeto}
+                className="mt-2.5 w-full py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/60 text-amber-100 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition"
+              >
+                <Scale className="w-4 h-4" />
+                Recorrer à Mesa (1x na partida)
+              </button>
             )}
           </motion.div>
         </AnimatePresence>

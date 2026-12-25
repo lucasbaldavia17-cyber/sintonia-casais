@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addCustomQuestion,
   buildRoundSchedule,
   canStartGame,
   createCouple,
   createRoom,
   getLeaderboard,
   getPublicRoomState,
+  getTiedFirstPlaceCoupleIds,
   joinCouple,
   joinOrReconnectPlayer,
   migrateHostIfNeeded,
@@ -14,11 +16,20 @@ import {
   removePlayerFromLobby,
   resetScoresForNewMatch,
   resolveRound,
+  resolveTableVeto,
   setCoupleWager,
+  startTableVeto,
+  submitVetoVote,
   submitVote,
+  usePowerUp,
 } from '../game/GameEngine';
-import { DEFAULT_ROOM_CONFIG } from '../../../shared/types';
-import { QUESTIONS } from '../data/questions';
+import { ALL_SPECIAL_MODIFIERS, DEFAULT_ROOM_CONFIG } from '../../../shared/types';
+import {
+  GROUP_QUESTIONS,
+  MULTI_CHOICE_QUESTIONS,
+  QUESTIONS,
+  SCALE_QUESTIONS,
+} from '../data/questions';
 
 function setupTwoCouples(configOverrides = {}) {
   const { room, host } = createRoom(
@@ -376,5 +387,176 @@ describe('GameEngine', () => {
     expect(removePlayerFromLobby(room, host.id)).toBe(true);
     expect(room.players.size).toBe(1);
     expect(other.player.isHost).toBe(true);
+  });
+
+  it('possui os novos bancos especiais (230+ perguntas totais)', () => {
+    expect(MULTI_CHOICE_QUESTIONS.length).toBeGreaterThanOrEqual(20);
+    expect(GROUP_QUESTIONS.length).toBeGreaterThanOrEqual(20);
+    expect(SCALE_QUESTIONS.length).toBeGreaterThanOrEqual(20);
+    expect(
+      QUESTIONS.length +
+        MULTI_CHOICE_QUESTIONS.length +
+        GROUP_QUESTIONS.length +
+        SCALE_QUESTIONS.length
+    ).toBeGreaterThanOrEqual(230);
+  });
+
+  it('garante todas as 11 dinâmicas quando totalRounds >= 12', () => {
+    const schedule = buildRoundSchedule({
+      ...DEFAULT_ROOM_CONFIG,
+      totalRounds: 12,
+      enableSpicy: true,
+      enabledModifiers: ['NORMAL', ...ALL_SPECIAL_MODIFIERS],
+    });
+    expect(schedule).toHaveLength(12);
+    for (const mod of ALL_SPECIAL_MODIFIERS) {
+      expect(schedule).toContain(mod);
+    }
+  });
+
+  it('valida MULTIPLE_CHOICE, SCALE_1_5, CROWD_COUPLE, STEAL_POINTS e FASTEST_MATCH', () => {
+    const { room, host, p2, p3, p4, c1, c2 } = setupTwoCouples({
+      totalRounds: 6,
+      enableStreakBonus: false,
+      enablePowerUps: true,
+      enableTableVeto: true,
+    });
+    resetScoresForNewMatch(room);
+
+    // 1) MULTIPLE_CHOICE: c1 acerta (+2), c2 erra (0)
+    const r1 = prepareRound(room, 1, 0, {
+      modifier: 'MULTIPLE_CHOICE',
+      isSuddenDeath: false,
+      eligibleCoupleIds: [c1.id, c2.id],
+    });
+    room.state = 'ANSWERING';
+    r1.answerStartsAt = 0;
+    submitVote(room, host.id, '1', 1000);
+    submitVote(room, p2.id, '1', 1000);
+    submitVote(room, p3.id, '0', 1000);
+    submitVote(room, p4.id, '2', 1000);
+    const res1 = resolveRound(room);
+    expect(res1.find((r) => r.coupleId === c1.id)!.pointsDelta).toBe(2);
+    expect(res1.find((r) => r.coupleId === c2.id)!.pointsDelta).toBe(0);
+
+    // 2) SCALE_1_5: c1 exato (+2), c2 diff=1 (+1)
+    const r2 = prepareRound(room, 2, 0, {
+      modifier: 'SCALE_1_5',
+      isSuddenDeath: false,
+      eligibleCoupleIds: [c1.id, c2.id],
+    });
+    room.state = 'ANSWERING';
+    r2.answerStartsAt = 0;
+    submitVote(room, host.id, '4', 1000);
+    submitVote(room, p2.id, '4', 1000);
+    submitVote(room, p3.id, '2', 1000);
+    submitVote(room, p4.id, '3', 1000);
+    const res2 = resolveRound(room);
+    expect(res2.find((r) => r.coupleId === c1.id)!.pointsDelta).toBe(2);
+    expect(res2.find((r) => r.coupleId === c2.id)!.pointsDelta).toBe(1);
+
+    // 3) STEAL_POINTS: c1 é líder (4), c2 (1) acerta (+2) e c1 erra (-1)
+    const r3 = prepareRound(room, 3, 0, {
+      modifier: 'STEAL_POINTS',
+      isSuddenDeath: false,
+      eligibleCoupleIds: [c1.id, c2.id],
+    });
+    room.state = 'ANSWERING';
+    r3.answerStartsAt = 0;
+    submitVote(room, host.id, host.id, 1000);
+    submitVote(room, p2.id, p2.id, 1000);
+    submitVote(room, p3.id, p3.id, 1000);
+    submitVote(room, p4.id, p3.id, 1000);
+    const res3 = resolveRound(room);
+    expect(res3.find((r) => r.coupleId === c1.id)!.stolenFrom).toBe(true);
+    expect(res3.find((r) => r.coupleId === c2.id)!.stolePoint).toBe(true);
+    expect(c1.score).toBe(3);
+    expect(c2.score).toBe(3);
+
+    // Empate em 1º lugar detectado para Morte Súbita!
+    expect(getTiedFirstPlaceCoupleIds(room).sort()).toEqual([c1.id, c2.id].sort());
+
+    // 4) CROWD_COUPLE: 3 votos em c1, 1 voto em c2
+    const r4 = prepareRound(room, 4, 0, {
+      modifier: 'CROWD_COUPLE',
+      isSuddenDeath: false,
+      eligibleCoupleIds: [c1.id, c2.id],
+    });
+    room.state = 'ANSWERING';
+    r4.answerStartsAt = 0;
+    submitVote(room, host.id, c1.id, 1000);
+    submitVote(room, p2.id, c1.id, 1000);
+    submitVote(room, p3.id, c1.id, 1000);
+    submitVote(room, p4.id, c2.id, 1000);
+    const res4 = resolveRound(room);
+    expect(res4.find((r) => r.coupleId === c1.id)!.pointsDelta).toBe(2);
+    expect(res4.find((r) => r.coupleId === c2.id)!.pointsDelta).toBe(1);
+
+    // 5) FASTEST_MATCH: ambos acertam, c2 mais rápido leva +1 extra
+    const r5 = prepareRound(room, 5, 0, {
+      modifier: 'FASTEST_MATCH',
+      isSuddenDeath: false,
+      eligibleCoupleIds: [c1.id, c2.id],
+    });
+    room.state = 'ANSWERING';
+    r5.answerStartsAt = 0;
+    submitVote(room, host.id, host.id, 3000);
+    submitVote(room, p2.id, host.id, 3000);
+    submitVote(room, p3.id, p3.id, 800);
+    submitVote(room, p4.id, p3.id, 800);
+    const res5 = resolveRound(room);
+    expect(res5.find((r) => r.coupleId === c2.id)!.fastestBonusApplied).toBe(true);
+    expect(res5.find((r) => r.coupleId === c2.id)!.pointsDelta).toBe(2);
+    expect(res5.find((r) => r.coupleId === c1.id)!.pointsDelta).toBe(1);
+  });
+
+  it('valida Poderes (Escudo e Coringa 2x), Caixa Secreta e Julgamento da Mesa', () => {
+    const { room, host, p2, p3, p4, c1, c2 } = setupTwoCouples({
+      enablePowerUps: true,
+      enableCustomQuestions: true,
+      enableTableVeto: true,
+      enableStreakBonus: false,
+    });
+
+    // Caixa Secreta
+    expect(addCustomQuestion(room, host.id, 'Quem quase perdeu o voo?').ok).toBe(true);
+    expect(room.customQuestions.length).toBe(1);
+
+    resetScoresForNewMatch(room);
+
+    // Escudo salva streak e cancela penalidade de shot
+    const r1 = prepareRound(room, 1, 0, {
+      modifier: 'SHOT_PENALTY',
+      isSuddenDeath: false,
+      eligibleCoupleIds: [c1.id, c2.id],
+    });
+    c1.currentStreak = 2;
+    room.state = 'ANSWERING';
+    r1.answerStartsAt = 0;
+    expect(usePowerUp(room, host.id, 'SHIELD').ok).toBe(true);
+    expect(usePowerUp(room, host.id, 'SHIELD').ok).toBe(false); // 1x por partida
+    expect(usePowerUp(room, p3.id, 'DOUBLE').ok).toBe(true);
+    submitVote(room, host.id, host.id, 1000);
+    submitVote(room, p2.id, p2.id, 1000); // c1 erra mas está de escudo
+    submitVote(room, p3.id, p3.id, 1000);
+    submitVote(room, p4.id, p3.id, 1000); // c2 acerta com Coringa 2x
+    const res1 = resolveRound(room);
+    const r1c1 = res1.find((r) => r.coupleId === c1.id)!;
+    const r1c2 = res1.find((r) => r.coupleId === c2.id)!;
+    expect(r1c1.shieldSaved).toBe(true);
+    expect(r1c1.penaltyText).toBeNull();
+    expect(c1.currentStreak).toBe(2);
+    expect(r1c2.doubleCardApplied).toBe(true);
+    expect(r1c2.pointsDelta).toBe(2);
+
+    // Julgamento da Mesa reverte erro de c1
+    room.state = 'REVEAL_SEQUENCE';
+    expect(startTableVeto(room, host.id, 2000).ok).toBe(true);
+    expect(submitVetoVote(room, host.id, true).ok).toBe(false); // próprio casal não vota
+    expect(submitVetoVote(room, p3.id, true).ok).toBe(true);
+    expect(submitVetoVote(room, p4.id, true).ok).toBe(true);
+    expect(resolveTableVeto(room)).toBe('APPROVED');
+    expect(c1.score).toBe(1);
+    expect(r1c1.vetoApproved).toBe(true);
   });
 });

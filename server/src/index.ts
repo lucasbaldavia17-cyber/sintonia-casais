@@ -13,12 +13,17 @@ import {
   CoupleJoinPayload,
   GameEndEarlyPayload,
   NetworkInfoResponse,
+  RoomAddCustomQuestionPayload,
   RoomCreatePayload,
   RoomJoinPayload,
   RoomReactionPayload,
   RoomUpdateConfigPayload,
+  RoomWatchTvPayload,
+  RoundRequestVetoPayload,
   RoundSetWagerPayload,
   RoundSubmitVotePayload,
+  RoundUsePowerUpPayload,
+  RoundVoteVetoPayload,
 } from '../../shared/types';
 
 const PORT = Number(process.env.PORT || 3001);
@@ -124,6 +129,14 @@ io.on('connection', (socket) => {
     roomManager.handleUpdateConfig(socket.id, payload?.config ?? {});
   });
 
+  socket.on('room:addCustomQuestion', (payload: RoomAddCustomQuestionPayload) => {
+    roomManager.handleAddCustomQuestion(socket.id, payload?.text);
+  });
+
+  socket.on('room:watchTv', (payload: RoomWatchTvPayload) => {
+    roomManager.handleWatchTv(socket.id, payload?.roomCode);
+  });
+
   socket.on('bot:addPartner', (payload: BotAddPartnerPayload) => {
     roomManager.handleAddBotPartner(socket.id, payload?.coupleId);
   });
@@ -146,6 +159,18 @@ io.on('connection', (socket) => {
 
   socket.on('round:submitVote', (payload: RoundSubmitVotePayload) => {
     roomManager.handleSubmitVote(socket.id, payload?.targetPlayerId);
+  });
+
+  socket.on('round:usePowerUp', (payload: RoundUsePowerUpPayload) => {
+    roomManager.handleUsePowerUp(socket.id, payload?.type);
+  });
+
+  socket.on('round:requestVeto', (_payload?: RoundRequestVetoPayload) => {
+    roomManager.handleRequestVeto(socket.id);
+  });
+
+  socket.on('round:voteVeto', (payload: RoundVoteVetoPayload) => {
+    roomManager.handleVoteVeto(socket.id, Boolean(payload?.approve));
   });
 
   socket.on('round:nextPhase', () => {
