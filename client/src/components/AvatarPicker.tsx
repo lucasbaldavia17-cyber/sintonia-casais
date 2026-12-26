@@ -15,10 +15,10 @@ export function AvatarPicker({ value, onChange }: Props) {
             key={emoji}
             type="button"
             onClick={() => onChange(emoji)}
-            className={`h-9 rounded-xl text-xl flex items-center justify-center transition-all cursor-pointer ${
+            className={`h-9 rounded-lg text-xl flex items-center justify-center border-2 border-[#181311] transition cursor-pointer ${
               selected
-                ? 'bg-pink-500/30 border-2 border-pink-400 scale-105 shadow-[0_0_16px_rgba(236,72,153,0.45)]'
-                : 'bg-white/5 border border-white/10 hover:bg-white/10 active:scale-95'
+                ? 'bg-[#F4A21D] -translate-y-0.5 shadow-[2px_3px_0_#181311]'
+                : 'bg-[#F5EFE4] hover:bg-[#EBE2D2] active:translate-y-0.5'
             }`}
           >
             {emoji}

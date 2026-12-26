@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { motion } from 'framer-motion';
-import { Heart, Trophy, Tv } from 'lucide-react';
+import { Trophy, Tv } from 'lucide-react';
 import { MODIFIER_META, NetworkInfoResponse, PublicRoomState } from '@shared/types';
+import { BrandMark } from '../components/BrandMark';
 import { ModifierBadge } from '../components/ModifierBadge';
 import { TimerBar } from '../components/TimerBar';
 
@@ -31,7 +32,11 @@ export function TvScreen({ room, getServerNow }: Props) {
       const url = `${base}/?room=${encodeURIComponent(room.code)}`;
       setJoinLink(url);
       try {
-        const data = await QRCode.toDataURL(url, { width: 280, margin: 2 });
+        const data = await QRCode.toDataURL(url, {
+          width: 280,
+          margin: 2,
+          color: { dark: '#181311', light: '#FFFDF7' },
+        });
         setQrUrl(data);
       } catch {}
     };
@@ -54,18 +59,20 @@ export function TvScreen({ room, getServerNow }: Props) {
   }, [room.state, round?.phaseStartedAt, round?.isPaused, round?.pausedAt, round?.results.length, getServerNow]);
 
   return (
-    <div className="h-[100dvh] w-full flex flex-col p-6 overflow-hidden">
+    <div className="felt-table h-[100dvh] w-full flex flex-col p-6 overflow-hidden text-[#FFFDF7]">
       <header className="shrink-0 flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">
-          <Heart className="w-8 h-8 text-pink-500 fill-pink-500" />
-          <h1 className="font-display text-3xl font-black">Sintonia</h1>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-500/20 border border-violet-400/40 text-violet-200 text-xs font-bold">
-            <Tv className="w-3.5 h-3.5" /> Modo TV
+          <BrandMark size={44} />
+          <h1 className="font-editorial text-3xl font-black text-[#FFFDF7]">Sintonia</h1>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#F4A21D] border-2 border-[#181311] text-[#181311] text-xs font-extrabold uppercase">
+            <Tv className="w-3.5 h-3.5" /> Telão
           </span>
         </div>
-        <div className="flex items-center gap-3">
-          <span className="text-sm text-slate-400 font-bold uppercase tracking-widest">Sala</span>
-          <span className="font-display text-4xl font-black tracking-[0.2em] text-pink-300">
+        <div className="inline-flex items-center gap-3 px-4 py-2 rounded-2xl bg-[#FFFDF7] border-[2.5px] border-[#181311] shadow-[4px_4px_0_#181311] text-[#181311]">
+          <span className="text-xs font-extrabold uppercase tracking-widest text-[#5C524B]">
+            Mesa
+          </span>
+          <span className="font-mono-num text-3xl font-bold tracking-[0.2em]">
             {room.code}
           </span>
         </div>
@@ -76,28 +83,36 @@ export function TvScreen({ room, getServerNow }: Props) {
           <div className="grid grid-cols-2 gap-8 w-full max-w-5xl items-center">
             <div className="text-center space-y-4">
               {qrUrl && (
-                <div className="bg-white p-4 rounded-3xl inline-block shadow-2xl">
-                  <img src={qrUrl} alt="QR" className="w-60 h-60" />
+                <div className="card-surface p-4 rounded-3xl inline-block -rotate-1">
+                  <img src={qrUrl} alt="QR" className="w-60 h-60 block" />
                 </div>
               )}
-              <p className="text-lg font-bold text-slate-200">
-                Aponte a câmera do celular para entrar!
+              <p className="font-editorial text-xl font-bold text-[#FFFDF7]">
+                Aponte a câmera do celular para entrar na mesa
               </p>
-              <p className="text-sm text-pink-300 font-mono">{joinLink}</p>
+              <p className="text-sm text-[#F4A21D] font-mono-num">{joinLink}</p>
             </div>
 
-            <div className="glass-card rounded-3xl p-6 space-y-4">
-              <h2 className="font-display text-2xl font-extrabold">
-                Casais na Sala ({room.couples.filter((c) => c.playerIds.length === 2).length})
+            <div className="card-surface rounded-3xl p-6 space-y-4">
+              <h2 className="font-editorial text-2xl font-black text-[#181311]">
+                Casais na Mesa ({room.couples.filter((c) => c.playerIds.length === 2).length})
               </h2>
               <div className="grid grid-cols-1 gap-3">
                 {room.couples.map((c) => (
                   <div
                     key={c.id}
-                    className="rounded-2xl bg-white/5 border border-white/10 p-4 flex items-center justify-between"
+                    className="rounded-2xl bg-[#F5EFE4] border-2 border-[#181311] p-4 flex items-center justify-between"
                   >
-                    <span className="font-display text-xl font-bold">{c.name}</span>
-                    <span className="px-3 py-1 rounded-full bg-pink-500/20 text-pink-200 font-bold text-sm">
+                    <span className="font-editorial text-xl font-black text-[#181311]">
+                      {c.name}
+                    </span>
+                    <span
+                      className={`px-3 py-1 rounded-lg border border-[#181311] font-mono-num font-bold text-sm ${
+                        c.playerIds.length === 2
+                          ? 'bg-[#15803D] text-[#FFFDF7]'
+                          : 'bg-[#F4A21D] text-[#181311]'
+                      }`}
+                    >
                       {c.playerIds.length}/2
                     </span>
                   </div>
@@ -108,28 +123,30 @@ export function TvScreen({ room, getServerNow }: Props) {
         )}
 
         {room.state === 'ROUND_INTRO' && round && (
-          <div className="text-center space-y-6">
+          <div className="card-surface rounded-3xl p-12 text-center space-y-6 -rotate-1 max-w-2xl">
             <div className="text-8xl">{MODIFIER_META[round.modifier].emoji}</div>
             <ModifierBadge modifier={round.modifier} size="lg" />
-            <p className="text-3xl font-bold text-slate-200 max-w-2xl">
+            <p className="font-editorial text-3xl font-bold text-[#181311]">
               {MODIFIER_META[round.modifier].description}
             </p>
           </div>
         )}
 
         {(room.state === 'ANSWERING' || room.state === 'WAGER') && round && (
-          <div className="w-full max-w-4xl space-y-8 text-center">
+          <div className="w-full max-w-4xl space-y-6 text-center">
             <ModifierBadge modifier={round.modifier} size="lg" />
-            <TimerBar
-              startsAt={round.answerStartsAt ?? round.phaseStartedAt}
-              endsAt={round.phaseEndsAt}
-              getServerNow={getServerNow}
-              color={MODIFIER_META[round.modifier].color}
-            />
-            <div className="glass-card rounded-3xl p-10">
-              <h2 className="font-display text-4xl sm:text-5xl font-black leading-tight">
+            <div className="bg-[#FFFDF7] rounded-2xl p-3 border-2 border-[#181311] shadow-[4px_4px_0_#181311]">
+              <TimerBar
+                startsAt={round.answerStartsAt ?? round.phaseStartedAt}
+                endsAt={round.phaseEndsAt}
+                getServerNow={getServerNow}
+                color={MODIFIER_META[round.modifier].color}
+              />
+            </div>
+            <div className="card-surface rounded-3xl p-10">
+              <h2 className="font-editorial text-4xl sm:text-5xl font-black leading-tight text-[#181311]">
                 {room.state === 'WAGER'
-                  ? 'Querem apostar dobrado antes de ver a pergunta?'
+                  ? 'Querem apostar dobrado antes de virar a carta?'
                   : round.question?.text}
               </h2>
               {round.question?.options && (
@@ -137,7 +154,7 @@ export function TvScreen({ room, getServerNow }: Props) {
                   {round.question.options.map((o, i) => (
                     <div
                       key={i}
-                      className="rounded-2xl bg-white/10 border border-white/15 py-4 px-5 font-display text-2xl font-bold"
+                      className="rounded-2xl bg-[#F5EFE4] border-2 border-[#181311] py-4 px-5 font-display text-2xl font-extrabold text-[#181311]"
                     >
                       {o}
                     </div>
@@ -145,8 +162,8 @@ export function TvScreen({ room, getServerNow }: Props) {
                 </div>
               )}
             </div>
-            <p className="text-xl font-bold text-slate-300">
-              {round.votedPlayerIds.length} respostas enviadas
+            <p className="font-mono-num text-xl font-bold text-[#F4A21D]">
+              {round.votedPlayerIds.length} cartas viradas na mesa
             </p>
           </div>
         )}
@@ -154,25 +171,39 @@ export function TvScreen({ room, getServerNow }: Props) {
         {room.state === 'REVEAL_SEQUENCE' && round && round.results[activeRevealIdx] && (
           <motion.div
             key={round.results[activeRevealIdx].coupleId}
-            initial={{ scale: 0.85, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            className="glass-card rounded-3xl p-10 w-full max-w-3xl text-center space-y-6 border-2 border-white/20"
+            initial={{ scale: 0.85, opacity: 0, rotate: -2 }}
+            animate={{ scale: 1, opacity: 1, rotate: 0 }}
+            className="card-surface rounded-3xl p-10 w-full max-w-3xl text-center space-y-6"
           >
-            <h2 className="font-display text-5xl font-black">
+            <h2 className="font-editorial text-5xl font-black text-[#181311]">
               {round.results[activeRevealIdx].coupleName}
             </h2>
-            <div className="text-3xl font-black">
+            <div
+              className="inline-block px-6 py-2 rounded-xl border-[3px] border-[#181311] shadow-[4px_4px_0_#181311] text-3xl font-black text-[#FFFDF7] -rotate-2"
+              style={{
+                backgroundColor: round.results[activeRevealIdx].matched
+                  ? '#15803D'
+                  : round.results[activeRevealIdx].shieldSaved
+                    ? '#0F766E'
+                    : '#E63946',
+              }}
+            >
               {round.results[activeRevealIdx].matched
-                ? `🎉 MATCH! +${round.results[activeRevealIdx].pointsDelta} pts`
+                ? `MATCH! +${round.results[activeRevealIdx].pointsDelta} pts`
                 : round.results[activeRevealIdx].shieldSaved
-                  ? '🛡️ SALVO PELO ESCUDO!'
-                  : `❌ NÃO BATEU! (${round.results[activeRevealIdx].pointsDelta} pt)`}
+                  ? 'SALVO PELO ESCUDO!'
+                  : `NÃO BATEU! (${round.results[activeRevealIdx].pointsDelta} pt)`}
             </div>
             <div className="grid grid-cols-2 gap-4">
               {round.results[activeRevealIdx].votes.map((v) => (
-                <div key={v.playerId} className="rounded-2xl bg-black/35 p-5">
-                  <div className="text-sm text-slate-400 font-bold">{v.playerName} disse:</div>
-                  <div className="font-display text-3xl font-black mt-1">
+                <div
+                  key={v.playerId}
+                  className="rounded-2xl bg-[#F5EFE4] border-2 border-[#181311] p-5"
+                >
+                  <div className="text-sm text-[#5C524B] font-extrabold uppercase">
+                    {v.playerName} disse:
+                  </div>
+                  <div className="font-editorial text-3xl font-black text-[#181311] mt-1">
                     {v.chosenLabel ?? 'Tempo esgotado'}
                   </div>
                 </div>
@@ -182,37 +213,45 @@ export function TvScreen({ room, getServerNow }: Props) {
         )}
 
         {room.state === 'TABLE_VETO' && round?.activeVeto && (
-          <div className="glass-card rounded-3xl p-10 text-center space-y-4 max-w-2xl">
+          <div className="card-surface rounded-3xl p-10 text-center space-y-4 max-w-2xl">
             <div className="text-6xl">⚖️</div>
-            <h2 className="font-display text-4xl font-black">
-              Julgamento da Mesa — {round.activeVeto.coupleName}
+            <h2 className="font-editorial text-4xl font-black text-[#181311]">
+              Tribunal da Mesa — {round.activeVeto.coupleName}
             </h2>
-            <p className="text-2xl text-amber-300 font-bold">
+            <p className="font-mono-num text-2xl text-[#EA580C] font-bold">
               Votos: {round.activeVeto.votesCount}/{round.activeVeto.eligibleJudgesCount}
             </p>
           </div>
         )}
 
         {(room.state === 'LEADERBOARD' || room.state === 'GAME_OVER') && (
-          <div className="w-full max-w-3xl space-y-4">
+          <div className="w-full max-w-3xl space-y-3">
             <div className="flex items-center justify-center gap-3 mb-4">
-              <Trophy className="w-10 h-10 text-amber-400" />
-              <h2 className="font-display text-4xl font-black">
-                {room.state === 'GAME_OVER' ? 'Pódio Final!' : 'Ranking Total'}
+              <Trophy className="w-10 h-10 text-[#F4A21D]" />
+              <h2 className="font-editorial text-4xl font-black text-[#FFFDF7]">
+                {room.state === 'GAME_OVER' ? 'Pódio Final!' : 'Placar da Mesa'}
               </h2>
             </div>
             {room.leaderboard.map((e, i) => (
               <div
                 key={e.coupleId}
-                className="glass-card rounded-2xl px-6 py-4 flex items-center justify-between"
+                className="card-surface rounded-2xl px-6 py-4 flex items-center justify-between"
               >
                 <div className="flex items-center gap-4">
-                  <span className="text-3xl font-black">
-                    {i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${e.rank}º`}
+                  <span
+                    className="w-10 h-10 rounded-xl border-2 border-[#181311] font-mono-num text-xl font-bold flex items-center justify-center text-[#181311]"
+                    style={{
+                      backgroundColor:
+                        i === 0 ? '#F4A21D' : i === 1 ? '#D6CFC2' : i === 2 ? '#E07A5F' : '#F5EFE4',
+                    }}
+                  >
+                    {e.rank}º
                   </span>
-                  <span className="font-display text-2xl font-extrabold">{e.coupleName}</span>
+                  <span className="font-editorial text-2xl font-black text-[#181311]">
+                    {e.coupleName}
+                  </span>
                 </div>
-                <span className="font-display text-3xl font-black text-amber-300">
+                <span className="font-mono-num text-3xl font-bold text-[#E63946]">
                   {e.score} pts
                 </span>
               </div>

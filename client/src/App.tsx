@@ -31,7 +31,6 @@ export default function App() {
 
   useWakeLock(isActiveMatch || Boolean(game.tvRoomCode));
 
-  // Conecta automaticamente no Modo TV se ?tv=XXXX estiver na URL
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -161,19 +160,22 @@ export default function App() {
 
   return (
     <div className="relative h-[100dvh] w-full flex flex-col overflow-hidden">
-      {/* Barra superior durante partida ativa (exceto Modo TV) */}
+      {/* Barra superior sólida durante partida ativa */}
       {isInMatch && game.room && !game.tvRoomCode && (
-        <div className="shrink-0 z-30 bg-[#0B0D17]/80 backdrop-blur-md border-b border-white/10 safe-pt">
-          <div className="max-w-lg mx-auto px-4 h-11 flex items-center justify-between gap-2">
-            <span className="text-xs font-extrabold tracking-widest uppercase text-slate-300">
-              Sala <span className="text-white font-display text-sm">{game.room.code}</span>
+        <div className="shrink-0 z-30 bg-[#FFFDF7] border-b-[2.5px] border-[#181311] safe-pt">
+          <div className="max-w-lg mx-auto px-4 h-12 flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold tracking-widest uppercase text-[#5C524B]">
+              Mesa
+              <span className="font-mono-num text-sm px-2 py-0.5 rounded-md bg-[#F4A21D] border-2 border-[#181311] text-[#181311]">
+                {game.room.code}
+              </span>
             </span>
 
             <div className="flex items-center gap-2">
               <button
                 onClick={sound.toggleMute}
                 aria-label={sound.muted ? 'Ativar som' : 'Silenciar som'}
-                className="p-2 rounded-xl bg-white/5 border border-white/10 text-slate-200 hover:bg-white/10 active:scale-95 transition cursor-pointer"
+                className="btn-tactile p-1.5 rounded-lg bg-[#F5EFE4] text-[#181311] cursor-pointer"
               >
                 {sound.muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
               </button>
@@ -181,7 +183,7 @@ export default function App() {
               {isHost && (
                 <button
                   onClick={() => setConfirmEndOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/20 border border-rose-400/45 text-rose-200 text-xs font-bold hover:bg-rose-500/30 active:scale-95 transition cursor-pointer"
+                  className="btn-tactile inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#E63946] text-[#FFFDF7] text-xs font-extrabold cursor-pointer"
                 >
                   <OctagonX className="w-3.5 h-3.5" />
                   <span>Encerrar</span>
@@ -192,44 +194,44 @@ export default function App() {
         </div>
       )}
 
-      {/* Botão flutuante de áudio apenas fora da partida ativa e do Lobby */}
-      {game.room?.state === 'GAME_OVER' && (
+      {/* Botão flutuante de som no Pódio */}
+      {game.room?.state === 'GAME_OVER' && !game.tvRoomCode && (
         <button
           onClick={sound.toggleMute}
           aria-label={sound.muted ? 'Ativar som' : 'Silenciar som'}
-          className="fixed bottom-4 left-4 z-40 p-2.5 rounded-full bg-black/45 border border-white/15 text-slate-200 backdrop-blur-md hover:bg-black/60 active:scale-95 transition cursor-pointer"
+          className="btn-tactile fixed top-3 right-3 z-40 p-2 rounded-xl bg-[#FFFDF7] text-[#181311] cursor-pointer"
         >
           {sound.muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
         </button>
       )}
 
-      {/* Modal de confirmação para encerrar partida antes */}
+      {/* Modal de confirmação para encerrar antes */}
       {confirmEndOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#181311]/70 p-4"
           onClick={() => setConfirmEndOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="glass-card w-full max-w-sm rounded-3xl p-6 text-center space-y-4 border-rose-400/30"
+            className="card-surface w-full max-w-sm rounded-3xl p-5 text-center space-y-4"
           >
-            <div className="w-12 h-12 rounded-2xl bg-rose-500/20 border border-rose-400/40 flex items-center justify-center mx-auto">
-              <OctagonX className="w-6 h-6 text-rose-300" />
+            <div className="w-12 h-12 rounded-2xl bg-[#E63946] border-2 border-[#181311] shadow-[3px_3px_0_#181311] flex items-center justify-center mx-auto">
+              <OctagonX className="w-6 h-6 text-[#FFFDF7]" />
             </div>
 
             <div>
-              <h3 className="font-display text-2xl font-extrabold text-white">
-                Encerrar partida agora?
+              <h3 className="font-editorial text-2xl font-black text-[#181311]">
+                Encerrar a partida?
               </h3>
-              <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
-                Escolha se quer mostrar o pódio final com o placar atual ou voltar direto ao Lobby mantendo os casais.
+              <p className="text-xs text-[#5C524B] font-medium mt-1 leading-relaxed">
+                Mostre o pódio final com o placar atual ou volte ao Lobby mantendo os casais.
               </p>
             </div>
 
-            <div className="space-y-2.5 pt-1">
+            <div className="space-y-2.5">
               <button
                 onClick={() => handleEndEarly('podium')}
-                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-pink-500 text-white font-display font-extrabold text-base flex items-center justify-center gap-2 active:scale-[0.98] transition cursor-pointer"
+                className="btn-tactile-lg w-full py-3 rounded-2xl bg-[#F4A21D] text-[#181311] font-display font-extrabold text-base flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Trophy className="w-4 h-4" />
                 Ver Pódio Agora
@@ -237,7 +239,7 @@ export default function App() {
 
               <button
                 onClick={() => handleEndEarly('lobby')}
-                className="w-full py-3 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition cursor-pointer"
+                className="btn-tactile w-full py-2.5 rounded-2xl bg-[#F5EFE4] text-[#181311] font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
                 Voltar ao Lobby
@@ -245,7 +247,7 @@ export default function App() {
 
               <button
                 onClick={() => setConfirmEndOpen(false)}
-                className="w-full py-2.5 rounded-xl text-slate-300 hover:text-white font-semibold text-sm transition cursor-pointer"
+                className="w-full py-2 text-[#5C524B] hover:text-[#181311] font-bold text-sm transition cursor-pointer"
               >
                 Continuar Jogando
               </button>
@@ -257,7 +259,7 @@ export default function App() {
       {/* Toast de erro */}
       {game.error && (
         <div className="fixed top-4 inset-x-4 z-50 flex justify-center pointer-events-none">
-          <div className="pointer-events-auto max-w-sm w-full flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-rose-600/95 border border-rose-300/50 text-white text-xs font-bold shadow-2xl">
+          <div className="pointer-events-auto max-w-sm w-full flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-[#E63946] border-2 border-[#181311] shadow-[4px_4px_0_#181311] text-[#FFFDF7] text-xs font-extrabold">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span className="flex-1">{game.error}</span>
             <button onClick={game.clearError} className="p-0.5 cursor-pointer">

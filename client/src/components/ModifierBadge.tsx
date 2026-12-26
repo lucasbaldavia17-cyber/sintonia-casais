@@ -5,18 +5,21 @@ interface Props {
   size?: 'sm' | 'lg';
 }
 
+const LIGHT_BG_MODS = new Set<RoundModifierType>(['DOUBLE_POINTS', 'CROWD_COUPLE']);
+
 export function ModifierBadge({ modifier, size = 'sm' }: Props) {
   const meta = MODIFIER_META[modifier];
+  const isLight = LIGHT_BG_MODS.has(modifier);
+  const textColor = isLight ? '#181311' : '#FFFDF7';
 
   if (size === 'lg') {
     return (
       <div
-        className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full font-display font-extrabold text-xl tracking-tight border shadow-lg"
+        className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-2xl font-display font-extrabold text-xl tracking-tight border-[2.5px] border-[#181311]"
         style={{
-          backgroundColor: `${meta.color}24`,
-          borderColor: `${meta.color}80`,
-          color: '#fff',
-          boxShadow: `0 0 36px ${meta.color}40`,
+          backgroundColor: meta.color,
+          color: textColor,
+          boxShadow: '4px 4px 0 #181311',
         }}
       >
         <span className="text-2xl">{meta.emoji}</span>
@@ -27,14 +30,14 @@ export function ModifierBadge({ modifier, size = 'sm' }: Props) {
 
   return (
     <span
-      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border"
+      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-extrabold uppercase tracking-wide border-2 border-[#181311]"
       style={{
-        backgroundColor: `${meta.color}22`,
-        borderColor: `${meta.color}66`,
-        color: '#fff',
+        backgroundColor: meta.color,
+        color: textColor,
+        boxShadow: '2px 2px 0 #181311',
       }}
     >
-      <span>{meta.emoji}</span>
+      <span className="text-xs leading-none">{meta.emoji}</span>
       <span>{meta.shortLabel}</span>
     </span>
   );

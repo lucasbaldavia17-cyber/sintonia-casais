@@ -24,8 +24,8 @@ export function WagerScreen({ room, playerId, getServerNow, onSetWager }: Props)
     <div className="h-full flex flex-col justify-between px-4 py-3 safe-pb max-w-lg mx-auto overflow-hidden gap-3">
       <div className="shrink-0 space-y-2.5">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold uppercase tracking-widest text-slate-400">
-            Rodada {round.roundNumber}/{room.totalRoundsPlanned}
+          <span className="font-mono-num text-xs font-bold uppercase tracking-wider text-[#5C524B]">
+            Carta {String(round.roundNumber).padStart(2, '0')}/{String(room.totalRoundsPlanned).padStart(2, '0')}
           </span>
           <ModifierBadge modifier="ALL_IN" />
         </div>
@@ -34,24 +34,24 @@ export function WagerScreen({ room, playerId, getServerNow, onSetWager }: Props)
           startsAt={round.phaseStartedAt}
           endsAt={round.phaseEndsAt}
           getServerNow={getServerNow}
-          color="#10B981"
+          color="#15803D"
         />
       </div>
 
       <motion.div
-        initial={{ y: 16, opacity: 0 }}
+        initial={{ y: 14, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         className="flex-1 min-h-0 flex flex-col items-center justify-center text-center gap-2.5"
       >
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs sm:text-sm font-bold">
+        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-[#F4A21D] border-2 border-[#181311] shadow-[2px_2px_0_#181311] text-xs font-extrabold text-[#181311]">
           <span>{cat.emoji}</span>
-          <span>Categoria: {cat.label}</span>
+          <span>Tema: {cat.label}</span>
         </div>
-        <h2 className="font-display text-[clamp(1.3rem,3.6vh,2rem)] font-black leading-tight">
-          Querem arriscar antes de ver a pergunta?
+        <h2 className="font-editorial text-[clamp(1.4rem,3.8vh,2.1rem)] font-black leading-tight text-[#181311]">
+          Querem arriscar antes de virar a carta?
         </h2>
-        <p className="text-slate-300 text-xs sm:text-sm">
-          Qualquer um do casal pode definir a escolha!
+        <p className="text-[#5C524B] text-xs sm:text-sm font-medium">
+          Qualquer um do casal define a aposta da rodada.
         </p>
       </motion.div>
 
@@ -60,56 +60,63 @@ export function WagerScreen({ room, playerId, getServerNow, onSetWager }: Props)
           <div className="grid grid-cols-1 gap-2.5">
             <button
               onClick={() => onSetWager(true)}
-              className={`relative p-[clamp(0.85rem,2.2vh,1.25rem)] rounded-3xl border-2 text-left transition active:scale-[0.98] cursor-pointer ${
+              className={`btn-tactile-lg relative p-[clamp(0.85rem,2.2vh,1.25rem)] rounded-2xl text-left cursor-pointer ${
                 myChoice === true
-                  ? 'bg-emerald-500/25 border-emerald-400 shadow-[0_0_30px_rgba(16,185,129,0.4)]'
-                  : 'bg-white/5 border-white/15 hover:bg-white/10'
+                  ? 'bg-[#15803D] text-[#FFFDF7]'
+                  : 'bg-[#FFFDF7] text-[#181311] hover:bg-[#DCFCE7]'
               }`}
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-2xl bg-emerald-500/25 flex items-center justify-center shrink-0">
-                    <Flame className="w-6 h-6 text-emerald-300" />
+                  <div
+                    className={`w-11 h-11 rounded-xl border-2 border-[#181311] flex items-center justify-center shrink-0 ${
+                      myChoice === true ? 'bg-[#F4A21D] text-[#181311]' : 'bg-[#DCFCE7] text-[#15803D]'
+                    }`}
+                  >
+                    <Flame className="w-6 h-6" />
                   </div>
                   <div>
-                    <div className="font-display text-lg sm:text-xl font-black">Apostar Dobro!</div>
-                    <div className="text-xs text-slate-300 font-semibold">
-                      Acerto: <span className="text-emerald-300">+2 pts</span> • Erro:{' '}
-                      <span className="text-rose-300">-1 pt</span>
+                    <div className="font-editorial text-lg sm:text-xl font-black">Apostar Dobro!</div>
+                    <div className={`text-xs font-bold ${myChoice === true ? 'text-[#DCFCE7]' : 'text-[#5C524B]'}`}>
+                      Acerto: +2 pts • Erro: -1 pt
                     </div>
                   </div>
                 </div>
-                {myChoice === true && <Check className="w-6 h-6 text-emerald-300" />}
+                {myChoice === true && <Check className="w-6 h-6" />}
               </div>
             </button>
 
             <button
               onClick={() => onSetWager(false)}
-              className={`relative p-[clamp(0.85rem,2.2vh,1.25rem)] rounded-3xl border-2 text-left transition active:scale-[0.98] cursor-pointer ${
+              className={`btn-tactile-lg relative p-[clamp(0.85rem,2.2vh,1.25rem)] rounded-2xl text-left cursor-pointer ${
                 myChoice === false
-                  ? 'bg-slate-500/25 border-slate-300'
-                  : 'bg-white/5 border-white/15 hover:bg-white/10'
+                  ? 'bg-[#181311] text-[#FFFDF7]'
+                  : 'bg-[#FFFDF7] text-[#181311] hover:bg-[#EBE2D2]'
               }`}
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-2xl bg-white/10 flex items-center justify-center shrink-0">
-                    <Shield className="w-6 h-6 text-slate-200" />
+                  <div
+                    className={`w-11 h-11 rounded-xl border-2 border-[#181311] flex items-center justify-center shrink-0 ${
+                      myChoice === false ? 'bg-[#F5EFE4] text-[#181311]' : 'bg-[#EBE2D2] text-[#181311]'
+                    }`}
+                  >
+                    <Shield className="w-6 h-6" />
                   </div>
                   <div>
-                    <div className="font-display text-lg sm:text-xl font-black">Ir Seguro</div>
-                    <div className="text-xs text-slate-300 font-semibold">
+                    <div className="font-editorial text-lg sm:text-xl font-black">Ir Seguro</div>
+                    <div className={`text-xs font-bold ${myChoice === false ? 'text-[#E7DEC9]' : 'text-[#5C524B]'}`}>
                       Acerto: +1 pt • Erro: 0 pt
                     </div>
                   </div>
                 </div>
-                {myChoice === false && <Check className="w-6 h-6 text-white" />}
+                {myChoice === false && <Check className="w-6 h-6" />}
               </div>
             </button>
           </div>
         ) : (
-          <div className="glass-card rounded-2xl p-4 text-center text-sm text-slate-300">
-            Você está assistindo a rodada como espectador.
+          <div className="card-surface-sm rounded-2xl p-4 text-center text-sm font-bold text-[#5C524B]">
+            Você está assistindo como espectador.
           </div>
         )}
       </div>

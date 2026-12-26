@@ -31,12 +31,12 @@ export function TableVetoScreen({
     <div className="h-full flex flex-col justify-between px-4 py-3 safe-pb max-w-lg mx-auto overflow-hidden gap-3">
       <div className="shrink-0 space-y-2">
         <div className="flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/25 border border-amber-400/50 text-amber-200 text-xs font-bold">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#F4A21D] border-2 border-[#181311] shadow-[2px_2px_0_#181311] text-[#181311] text-xs font-extrabold uppercase">
             <Scale className="w-3.5 h-3.5" />
-            Julgamento da Mesa
+            Tribunal da Mesa
           </span>
-          <span className="text-xs font-bold text-slate-300 tabular-nums">
-            {veto.votesCount}/{veto.eligibleJudgesCount} juízes
+          <span className="font-mono-num text-xs font-bold text-[#181311] tabular-nums">
+            {veto.votesCount}/{veto.eligibleJudgesCount} votos
           </span>
         </div>
 
@@ -45,7 +45,7 @@ export function TableVetoScreen({
             startsAt={round.phaseStartedAt}
             endsAt={round.phaseEndsAt}
             getServerNow={getServerNow}
-            color="#F59E0B"
+            color="#F4A21D"
           />
         )}
       </div>
@@ -55,12 +55,12 @@ export function TableVetoScreen({
         animate={{ scale: 1, opacity: 1 }}
         className="flex-1 min-h-0 flex flex-col items-center justify-center text-center"
       >
-        <div className="glass-card w-full rounded-3xl p-5 space-y-3 border-amber-400/40">
-          <p className="text-xs font-bold uppercase tracking-wider text-amber-300">
-            {veto.coupleName} pediu recurso!
+        <div className="card-surface w-full rounded-3xl p-5 space-y-3">
+          <p className="inline-block px-2.5 py-0.5 rounded bg-[#181311] text-[#FFFDF7] font-mono-num text-[11px] font-bold uppercase">
+            {veto.coupleName} recorreu!
           </p>
           {round.question && (
-            <p className="font-display text-lg font-extrabold text-white leading-snug">
+            <p className="font-editorial text-xl font-black text-[#181311] leading-snug">
               “{round.question.text}”
             </p>
           )}
@@ -69,10 +69,12 @@ export function TableVetoScreen({
               {resItem.votes.map((v) => (
                 <div
                   key={v.playerId}
-                  className="rounded-xl bg-black/35 border border-white/10 p-2.5"
+                  className="rounded-xl bg-[#F5EFE4] border-2 border-[#181311] p-2.5"
                 >
-                  <div className="text-[10px] text-slate-400 font-bold">{v.playerName}:</div>
-                  <div className="font-display font-extrabold text-sm text-white truncate">
+                  <div className="text-[10px] font-extrabold text-[#5C524B] uppercase">
+                    {v.playerName}:
+                  </div>
+                  <div className="font-editorial font-black text-sm text-[#181311] truncate">
                     {v.chosenLabel ?? 'Timeout'}
                   </div>
                 </div>
@@ -82,15 +84,15 @@ export function TableVetoScreen({
 
           {veto.verdict && (
             <div
-              className={`rounded-2xl p-3 font-display text-xl font-black ${
+              className={`rounded-2xl p-3 border-2 border-[#181311] shadow-[3px_3px_0_#181311] font-display text-lg font-black ${
                 veto.verdict === 'APPROVED'
-                  ? 'bg-emerald-500/30 border border-emerald-300 text-emerald-100'
-                  : 'bg-rose-500/30 border border-rose-300 text-rose-100'
+                  ? 'bg-[#15803D] text-[#FFFDF7]'
+                  : 'bg-[#E63946] text-[#FFFDF7]'
               }`}
             >
               {veto.verdict === 'APPROVED'
-                ? `✅ APROVADO! (+1 pt) • ${veto.approveCount} x ${veto.rejectCount}`
-                : `❌ NEGADO! • ${veto.approveCount} x ${veto.rejectCount}`}
+                ? `APROVADO! (+1 pt) • ${veto.approveCount} × ${veto.rejectCount}`
+                : `NEGADO! • ${veto.approveCount} × ${veto.rejectCount}`}
             </div>
           )}
         </div>
@@ -98,27 +100,29 @@ export function TableVetoScreen({
 
       <div className="shrink-0 space-y-2.5">
         {veto.verdict !== null ? (
-          <p className="text-center text-xs text-slate-300">Voltando para a revelação...</p>
+          <p className="text-center text-xs font-bold text-[#5C524B]">
+            Voltando para a revelação...
+          </p>
         ) : isDefendant ? (
-          <div className="glass-card rounded-2xl p-3.5 text-center text-xs font-bold text-amber-200">
+          <div className="ticket-dash rounded-2xl bg-[#FEF3C7] p-3.5 text-center text-xs font-extrabold text-[#181311]">
             Defendam o ponto de vocês! Os outros amigos estão votando...
           </div>
         ) : veto.myVote !== null ? (
-          <div className="glass-card rounded-2xl p-3.5 text-center text-xs font-bold text-emerald-200">
+          <div className="card-surface-sm rounded-2xl p-3.5 text-center text-xs font-extrabold text-[#15803D]">
             Voto registrado ({veto.myVote ? 'Dá o ponto!' : 'Errou feio!'})
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-2.5">
             <button
               onClick={() => onVoteVeto(true)}
-              className="py-4 rounded-2xl bg-emerald-500 text-slate-950 font-display font-black text-base flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+              className="btn-tactile-lg py-4 rounded-2xl bg-[#15803D] text-[#FFFDF7] font-display font-black text-base flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Check className="w-5 h-5" />
               Dá o ponto!
             </button>
             <button
               onClick={() => onVoteVeto(false)}
-              className="py-4 rounded-2xl bg-rose-500 text-white font-display font-black text-base flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+              className="btn-tactile-lg py-4 rounded-2xl bg-[#E63946] text-[#FFFDF7] font-display font-black text-base flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <X className="w-5 h-5" />
               Errou feio!
