@@ -20,7 +20,6 @@ import {
 import { PublicRoomState, RoomConfig } from '@shared/types';
 import { QRShareModal } from '../components/QRShareModal';
 import { RoomConfigPanel } from '../components/RoomConfigPanel';
-import { keyStyle } from '../lib/theme';
 
 interface Props {
   room: PublicRoomState;
@@ -78,124 +77,112 @@ export function LobbyScreen({
   };
 
   return (
-    <div className="h-full flex flex-col px-4 py-2.5 safe-pt safe-pb max-w-lg md:max-w-4xl mx-auto overflow-hidden gap-3">
-      {/* Cabeçalho: visor do canal */}
+    <div className="h-full flex flex-col px-4 py-2.5 safe-pt safe-pb max-w-lg md:max-w-4xl mx-auto overflow-hidden gap-2.5">
+      {/* Header estilo Ticket */}
       <header className="shrink-0 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="lcd flex items-center gap-2.5 pl-3 pr-3.5 py-1.5">
-            <span className="led led-amber on blink" />
-            <div className="leading-none">
-              <div className="t-mono text-[8.5px] opacity-70 tracking-widest">CANAL</div>
-              <div className="t-mono text-[22px] tracking-[0.2em] mt-0.5">{room.code}</div>
-            </div>
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#FFFDF7] border-2 border-[#181311] shadow-[3px_3px_0_#181311]">
+            <span className="text-[10px] uppercase tracking-widest text-[#5C524B] font-extrabold">
+              Mesa
+            </span>
+            <h2 className="font-mono-num text-xl font-bold tracking-[0.16em] text-[#181311] leading-none">
+              {room.code}
+            </h2>
           </div>
 
           <button
             onClick={() => setShareOpen(true)}
-            className="key key-sm h-10 px-3 text-xs"
-            style={keyStyle('#FFB23F')}
-            title="Convidar por QR Code"
+            className="btn-tactile flex items-center gap-1 px-2.5 py-2 rounded-xl bg-[#F4A21D] text-[#181311] text-xs font-extrabold cursor-pointer shrink-0"
           >
-            <QrCode className="w-4 h-4" />
+            <QrCode className="w-3.5 h-3.5" />
             <span>QR</span>
           </button>
 
           <button
             onClick={openTvMode}
-            className="key key-sm h-10 px-3 text-xs"
-            style={keyStyle('#E8DCC0')}
-            title="Abrir telão / TV em nova aba"
+            className="btn-tactile flex items-center gap-1 px-2.5 py-2 rounded-xl bg-[#182B23] text-[#FFFDF7] text-xs font-extrabold cursor-pointer shrink-0"
+            title="Abrir modo telão / TV em nova aba"
           >
-            <Tv className="w-4 h-4" />
+            <Tv className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">TV</span>
           </button>
         </div>
 
         <button
           onClick={onLeaveRoom}
-          className="key key-sm h-10 w-10 shrink-0"
-          style={keyStyle('#E8DCC0')}
+          className="btn-tactile p-2 rounded-xl bg-[#FFFDF7] text-[#181311] cursor-pointer shrink-0"
           title="Sair da sala"
         >
           <LogOut className="w-4 h-4" />
         </button>
       </header>
 
-      {/* Abas (mobile) */}
-      <div className="shrink-0 md:hidden grid grid-cols-2 gap-3">
+      {/* Abas compactas mobile */}
+      <div className="shrink-0 md:hidden grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#EBE2D2] border-2 border-[#181311]">
         <button
           type="button"
           onClick={() => setMobileTab('couples')}
-          data-pressed={mobileTab === 'couples'}
-          className="key key-sm py-2 text-xs"
-          style={keyStyle(mobileTab === 'couples' ? '#E5472B' : '#E8DCC0')}
+          className={`py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+            mobileTab === 'couples' ? 'bg-[#181311] text-[#FFFDF7]' : 'text-[#5C524B]'
+          }`}
         >
           <Heart className="w-3.5 h-3.5" />
-          Duplas ({completeCouplesCount})
+          <span>Casais ({completeCouplesCount})</span>
         </button>
         <button
           type="button"
           onClick={() => setMobileTab('rules')}
-          data-pressed={mobileTab === 'rules'}
-          className="key key-sm py-2 text-xs"
-          style={keyStyle(mobileTab === 'rules' ? '#E5472B' : '#E8DCC0')}
+          className={`py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+            mobileTab === 'rules' ? 'bg-[#181311] text-[#FFFDF7]' : 'text-[#5C524B]'
+          }`}
         >
           <Settings2 className="w-3.5 h-3.5" />
-          Programação
+          <span>Baralho ({room.config.totalRounds})</span>
         </button>
       </div>
 
-      {/* Área central */}
+      {/* Área Central */}
       <div className="flex-1 min-h-0 md:grid md:grid-cols-2 md:gap-4 flex flex-col">
-        {/* Duplas */}
+        {/* Casais */}
         <section
-          className={`faceplate p-3.5 flex flex-col min-h-0 ${
+          className={`card-surface rounded-3xl p-3.5 flex flex-col min-h-0 ${
             mobileTab === 'couples' ? 'flex-1' : 'hidden md:flex'
           }`}
         >
           <div className="shrink-0 flex items-center justify-between mb-2.5 gap-2">
-            <div className="min-w-0">
-              <span className="engrave block">Fila de entrada</span>
-              <h3 className="t-wide text-lg uppercase leading-none mt-0.5">
-                Duplas{' '}
-                <span className="t-mono text-sm normal-case opacity-70">
-                  {completeCouplesCount}/{Math.max(2, room.couples.length)}
-                </span>
+            <div className="flex items-center gap-2 min-w-0">
+              <Heart className="w-4 h-4 text-[#E63946] fill-[#E63946] shrink-0" />
+              <h3 className="font-editorial text-lg font-black truncate">
+                Casais ({completeCouplesCount}/{Math.max(2, room.couples.length)})
               </h3>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0">
               {isHost && (
                 <button
                   onClick={onAddBotCouple}
                   disabled={botCouplesCount >= 3 || room.couples.length >= 8}
-                  className="key key-sm px-2.5 py-1.5 text-[11px]"
-                  style={keyStyle('#BFD8F2')}
-                  title="Adicionar dupla bot para teste rápido"
+                  className="btn-tactile inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#DBEAFE] text-[#1E3A8A] font-extrabold text-[11px] disabled:opacity-40 cursor-pointer"
+                  title="Adicionar casal bot para teste rápido"
                 >
-                  <Bot className="w-3.5 h-3.5" />
-                  Bot
+                  <Bot className="w-3 h-3" />
+                  + Bot
                 </button>
               )}
               {myCouple && (
                 <button
                   onClick={onLeaveCouple}
-                  className="text-[11px] font-extrabold text-[#C93A20] underline underline-offset-4 cursor-pointer"
+                  className="text-[11px] font-extrabold text-[#E63946] underline underline-offset-2 cursor-pointer"
                 >
-                  Sair da dupla
+                  Sair
                 </button>
               )}
             </div>
           </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-0.5 pb-1">
+          <div className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-0.5">
             {room.couples.length === 0 && (
-              <div
-                className="rounded-2xl p-5 text-center text-sm font-semibold text-[#6A5A46]"
-                style={{ background: '#DCCFB2', boxShadow: 'inset 0 2px 5px rgba(80,55,20,.35)' }}
-              >
-                Nenhuma dupla no estúdio ainda.
-                <br />
-                Crie a primeira logo abaixo.
+              <div className="ticket-dash rounded-2xl p-5 text-center text-sm font-medium text-[#5C524B] bg-[#F5EFE4]">
+                Nenhum casal na mesa ainda. Crie o primeiro abaixo!
               </div>
             )}
 
@@ -210,37 +197,42 @@ export function LobbyScreen({
                 <motion.div
                   layout
                   key={couple.id}
-                  className="rounded-2xl p-2.5"
-                  style={{
-                    background: isFull ? '#DCCFB2' : '#F0D9A0',
-                    boxShadow: `inset 0 2px 5px rgba(80,55,20,.35), 0 1px 0 rgba(255,255,255,.65)${
-                      isMine ? ', 0 0 0 2.5px #E5472B' : ''
-                    }`,
-                  }}
+                  className={`rounded-2xl p-2.5 border-2 border-[#181311] transition ${
+                    isMine
+                      ? 'bg-[#FFE4E6] shadow-[3px_3px_0_#E63946]'
+                      : isFull
+                        ? 'bg-[#F5EFE4]'
+                        : 'bg-[#FEF3C7]'
+                  }`}
                 >
                   <div className="flex items-center justify-between gap-2 mb-1.5">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="t-wide text-[13px] uppercase truncate text-[#1A130D]">
+                      <span className="font-editorial font-black text-sm truncate text-[#181311]">
                         {couple.name}
                       </span>
                       {couple.isBotCouple && (
-                        <span className="px-1.5 py-0.5 rounded bg-[#1A130D] text-[#FFB23F] t-mono text-[9px]">
+                        <span className="px-1.5 py-0.5 rounded bg-[#2563EB] text-[#FFFDF7] text-[9px] font-mono-num font-bold">
                           BOT
                         </span>
                       )}
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="flex items-center gap-1 t-mono text-[10px] text-[#3d3124]">
-                        <span className={`led on ${isFull ? 'led-lock' : 'led-amber'}`} />
+                      <span
+                        className={`px-2 py-0.5 rounded-md font-mono-num text-[10px] font-bold border border-[#181311] ${
+                          isFull
+                            ? 'bg-[#15803D] text-[#FFFDF7]'
+                            : 'bg-[#F4A21D] text-[#181311]'
+                        }`}
+                      >
                         {members.length}/2
                       </span>
                       {isHost && couple.isBotCouple && (
                         <button
                           onClick={() => onRemoveBotCouple(couple.id)}
-                          className="p-1 rounded-md text-[#C93A20] hover:bg-black/5 cursor-pointer"
-                          title="Remover dupla bot"
+                          className="p-1 rounded-lg bg-[#FFFDF7] border border-[#181311] text-[#E63946] cursor-pointer"
+                          title="Remover casal bot"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-3 h-3" />
                         </button>
                       )}
                     </div>
@@ -251,48 +243,38 @@ export function LobbyScreen({
                       {members.map((m) => (
                         <span
                           key={m!.id}
-                          className={`inline-flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full text-[11.5px] font-bold ${
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold border border-[#181311] ${
                             m!.isConnected
-                              ? 'bg-[#F8F1DF] text-[#1A130D]'
-                              : 'bg-[#CDBD9C] text-[#8A7861] line-through'
+                              ? 'bg-[#FFFDF7] text-[#181311]'
+                              : 'bg-[#E7DEC9] text-[#8B7E74] line-through'
                           }`}
-                          style={{ boxShadow: '0 0 0 1.5px rgba(26,19,13,.25)' }}
                         >
-                          <span className="w-5 h-5 rounded-full grid place-items-center text-[13px] bg-white/70">
-                            {m!.avatar}
-                          </span>
+                          <span className="text-sm">{m!.avatar}</span>
                           <span>{m!.name}</span>
-                          {m!.isHost && <Crown className="w-3 h-3 text-[#B8741B] fill-[#E7B04A]" />}
+                          {m!.isHost && <Crown className="w-3 h-3 text-[#F4A21D] fill-[#F4A21D]" />}
                         </span>
                       ))}
-                      {!isFull && (
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold text-[#8A7861] border-[1.5px] border-dashed border-[#8A7861]">
-                          vaga livre
-                        </span>
-                      )}
                     </div>
 
                     {!isFull && (
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex items-center gap-1.5 shrink-0">
                         {!isMine && (
                           <button
                             onClick={() => onJoinCouple(couple.id)}
-                            className="key key-sm px-2.5 py-1 text-[11px]"
-                            style={keyStyle('#FFB23F')}
+                            className="btn-tactile flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F4A21D] text-[#181311] font-extrabold text-[11px] cursor-pointer"
                           >
-                            <UserPlus className="w-3.5 h-3.5" />
+                            <UserPlus className="w-3 h-3" />
                             Entrar
                           </button>
                         )}
                         {isHost && (
                           <button
                             onClick={() => onAddBotPartner(couple.id)}
-                            className="key key-sm px-2 py-1 text-[11px]"
-                            style={keyStyle('#BFD8F2')}
+                            className="btn-tactile flex items-center gap-1 px-2 py-1 rounded-lg bg-[#DBEAFE] text-[#1E3A8A] font-extrabold text-[11px] cursor-pointer"
                             title="Completar vaga com Bot"
                           >
-                            <Bot className="w-3.5 h-3.5" />
-                            Par
+                            <Bot className="w-3 h-3" />
+                            + Par
                           </button>
                         )}
                       </div>
@@ -303,24 +285,23 @@ export function LobbyScreen({
             })}
           </div>
 
-          <div className="shrink-0 mt-2.5 space-y-2.5">
+          <div className="shrink-0 mt-2.5 space-y-2">
             {!myCouple && room.couples.length < 8 && (
-              <div className="flex gap-2.5">
+              <div className="flex gap-2">
                 <input
                   type="text"
                   maxLength={24}
                   value={coupleName}
                   onChange={(e) => setCoupleName(e.target.value)}
-                  placeholder="Nome da dupla (opcional)"
-                  className="slot flex-1 min-w-0 px-3 py-2 text-[13px]"
+                  placeholder="Nome do casal (opcional)"
+                  className="flex-1 min-w-0 rounded-xl bg-[#F5EFE4] border-2 border-[#181311] px-3 py-2 text-xs sm:text-sm font-bold text-[#181311] placeholder-[#9B8E82] focus:outline-none focus:bg-[#FFFDF7]"
                 />
                 <button
                   onClick={() => {
                     onCreateCouple(coupleName.trim() || undefined);
                     setCoupleName('');
                   }}
-                  className="key key-sm px-3.5 py-2 text-xs shrink-0"
-                  style={keyStyle('#2A9D96')}
+                  className="btn-tactile flex items-center gap-1 px-3 py-2 rounded-xl bg-[#2563EB] text-[#FFFDF7] font-extrabold text-xs sm:text-sm cursor-pointer shrink-0"
                 >
                   <Plus className="w-4 h-4" />
                   Criar
@@ -328,43 +309,37 @@ export function LobbyScreen({
               </div>
             )}
 
+            {/* Caixa Secreta estilo envelope */}
             {room.config.enableCustomQuestions && (
               <button
                 type="button"
                 onClick={() => setCustomOpen(true)}
-                className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-extrabold text-[#1A130D] cursor-pointer transition hover:brightness-105"
-                style={{
-                  background: '#F0C75E',
-                  boxShadow: 'inset 0 1px 0 rgba(255,255,255,.55), 0 0 0 1.5px #1A130D',
-                  borderLeft: '5px dotted rgba(0,0,0,.25)',
-                  borderRight: '5px dotted rgba(0,0,0,.25)',
-                }}
+                className="ticket-dash w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[#FEF3C7] text-[#181311] text-xs font-extrabold hover:bg-[#FDE68A] transition cursor-pointer"
               >
                 <span className="inline-flex items-center gap-1.5">
-                  <MailPlus className="w-4 h-4" />
-                  Caixa Secreta · enviar pergunta
+                  <MailPlus className="w-4 h-4 text-[#EA580C]" />
+                  Caixa Secreta (pergunta anônima)
                 </span>
-                <span className="px-2 py-0.5 rounded-md bg-[#1A130D] text-[#FFB23F] t-mono text-[10px]">
+                <span className="px-2 py-0.5 rounded-md bg-[#181311] text-[#FFFDF7] font-mono-num text-[10px]">
                   {room.customQuestionsCount}
                 </span>
               </button>
             )}
 
             {unassignedPlayers.length > 0 && (
-              <div className="pt-2 border-t border-[#1A130D]/15">
-                <span className="engrave flex items-center gap-1 mb-1">
-                  <Users className="w-3 h-3" /> Na espera ({unassignedPlayers.length})
+              <div className="pt-1.5 border-t-2 border-dashed border-[#DFD5C2]">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#5C524B] flex items-center gap-1 mb-1">
+                  <Users className="w-3 h-3" /> Sem casal ({unassignedPlayers.length})
                 </span>
                 <div className="flex flex-wrap gap-1">
                   {unassignedPlayers.map((p) => (
                     <span
                       key={p.id}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F8F1DF] text-[11px] font-bold text-[#1A130D]"
-                      style={{ boxShadow: '0 0 0 1.5px rgba(26,19,13,.25)' }}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F5EFE4] border border-[#181311] text-[11px] font-bold text-[#181311]"
                     >
                       <span>{p.avatar}</span>
                       <span>{p.name}</span>
-                      {p.isHost && <Crown className="w-3 h-3 text-[#B8741B] fill-[#E7B04A]" />}
+                      {p.isHost && <Crown className="w-3 h-3 text-[#F4A21D] fill-[#F4A21D]" />}
                     </span>
                   ))}
                 </div>
@@ -373,19 +348,21 @@ export function LobbyScreen({
           </div>
         </section>
 
-        {/* Programação */}
+        {/* Baralho & Regras */}
         <section
-          className={`faceplate p-3.5 flex flex-col min-h-0 ${
+          className={`card-surface rounded-3xl p-3.5 flex flex-col min-h-0 ${
             mobileTab === 'rules' ? 'flex-1' : 'hidden md:flex'
           }`}
         >
-          <div className="shrink-0 flex items-center justify-between mb-2.5">
-            <div>
-              <span className="engrave block">Mesa de som</span>
-              <h3 className="t-wide text-lg uppercase leading-none mt-0.5">Programação</h3>
+          <div className="shrink-0 flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2">
+              <Settings2 className="w-4 h-4 text-[#EA580C]" />
+              <h3 className="font-editorial text-lg font-black">
+                Baralho & Regras
+              </h3>
             </div>
-            <span className="lcd lcd-flat px-2.5 py-1 t-mono text-[11px]">
-              {room.config.totalRounds}R · {room.config.answerTimeSeconds}s
+            <span className="font-mono-num text-[11px] font-bold text-[#5C524B]">
+              {room.config.totalRounds}R • {room.config.answerTimeSeconds}s
             </span>
           </div>
 
@@ -399,62 +376,62 @@ export function LobbyScreen({
         </section>
       </div>
 
-      {/* Botão principal */}
-      <div className="shrink-0 pb-1">
+      {/* Botão Iniciar */}
+      <div className="shrink-0">
         {isHost ? (
           <button
             onClick={onStartGame}
             disabled={!canStart}
-            className="key w-full py-3.5 text-[15px] uppercase t-wide"
-            style={keyStyle('#E5472B')}
+            className="btn-tactile-lg w-full py-3.5 rounded-2xl font-display font-extrabold text-base sm:text-lg flex items-center justify-center gap-2 bg-[#E63946] text-[#FFFDF7] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
           >
             <Play className="w-5 h-5 fill-current" />
             {canStart
-              ? `Colocar no ar · ${completeCouplesCount} duplas`
-              : 'Aguardando 2 duplas completas'}
+              ? `Distribuir Cartas (${completeCouplesCount} casais)`
+              : 'Aguardando 2 casais completos'}
           </button>
         ) : (
-          <div className="lcd w-full py-3 text-center t-mono text-[12px] tracking-wide">
-            <span className="blink">●</span> AGUARDANDO O HOST COLOCAR NO AR
+          <div className="card-surface-sm w-full py-3 rounded-2xl text-center font-bold text-sm text-[#5C524B]">
+            Aguardando o Host distribuir as cartas...
           </div>
         )}
       </div>
 
-      <QRShareModal open={shareOpen} onClose={() => setShareOpen(false)} roomCode={room.code} />
+      <QRShareModal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        roomCode={room.code}
+      />
 
-      {/* Caixa Secreta */}
+      {/* Modal Caixa Secreta */}
       <AnimatePresence>
         {customOpen && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#181311]/70 p-4"
             onClick={() => setCustomOpen(false)}
           >
             <motion.div
-              initial={{ scale: 0.92, opacity: 0, rotate: -1.5 }}
+              initial={{ scale: 0.92, opacity: 0, rotate: -1 }}
               animate={{ scale: 1, opacity: 1, rotate: 0 }}
               exit={{ scale: 0.92, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="faceplate screws w-full max-w-sm p-5 pt-7 space-y-3"
+              className="card-surface w-full max-w-sm rounded-3xl p-5 space-y-3 bg-[#FEF3C7]"
             >
-              <div className="flex items-start justify-between">
-                <div>
-                  <span className="engrave block">Anônimo</span>
-                  <h3 className="t-wide text-xl uppercase leading-none mt-0.5">Caixa Secreta</h3>
-                </div>
+              <div className="flex items-center justify-between">
+                <h3 className="font-editorial text-xl font-black text-[#181311]">
+                  💌 Caixa Secreta
+                </h3>
                 <button
                   onClick={() => setCustomOpen(false)}
-                  className="key key-sm p-1.5"
-                  style={keyStyle('#E8DCC0')}
+                  className="btn-tactile p-1.5 rounded-xl bg-[#FFFDF7] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <p className="text-xs font-medium text-[#5B4B3A]">
-                Escreva uma pergunta sobre os casais (até 2 por pessoa). Ela entra no meio da
-                transmissão sem ninguém saber quem mandou.
+              <p className="text-xs font-medium text-[#5C524B]">
+                Escreva uma pergunta anônima sobre os casais da mesa (até 2 por pessoa). Ela será embaralhada na partida!
               </p>
               <textarea
                 rows={3}
@@ -462,16 +439,15 @@ export function LobbyScreen({
                 value={customText}
                 onChange={(e) => setCustomText(e.target.value)}
                 placeholder="Ex.: Quem do casal quase perdeu o voo na última viagem?"
-                className="slot p-3 text-sm resize-none"
+                className="w-full rounded-2xl bg-[#FFFDF7] border-2 border-[#181311] p-3 text-sm font-semibold text-[#181311] placeholder-[#9B8E82] focus:outline-none resize-none"
               />
               <button
                 onClick={handleSendCustom}
                 disabled={customText.trim().length < 8}
-                className="key w-full py-3 text-sm uppercase t-wide"
-                style={keyStyle('#1A130D', '#F8F1DF')}
+                className="btn-tactile w-full py-3 rounded-2xl bg-[#181311] text-[#FFFDF7] font-display font-extrabold text-sm flex items-center justify-center gap-2 disabled:opacity-40 cursor-pointer"
               >
                 <Send className="w-4 h-4" />
-                Colocar na caixa
+                Colocar no Baralho
               </button>
             </motion.div>
           </motion.div>

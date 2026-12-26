@@ -6,7 +6,6 @@ import { MODIFIER_META, NetworkInfoResponse, PublicRoomState } from '@shared/typ
 import { BrandMark } from '../components/BrandMark';
 import { ModifierBadge } from '../components/ModifierBadge';
 import { TimerBar } from '../components/TimerBar';
-import { TuningMeter } from '../components/TuningMeter';
 
 interface Props {
   room: PublicRoomState;
@@ -28,9 +27,7 @@ export function TvScreen({ room, getServerNow }: Props) {
             const info = (await res.json()) as NetworkInfoResponse;
             if (info.lanUrls.length > 0) base = info.lanUrls[0];
           }
-        } catch {
-          // ignore
-        }
+        } catch {}
       }
       const url = `${base}/?room=${encodeURIComponent(room.code)}`;
       setJoinLink(url);
@@ -38,12 +35,10 @@ export function TvScreen({ room, getServerNow }: Props) {
         const data = await QRCode.toDataURL(url, {
           width: 280,
           margin: 2,
-          color: { dark: '#1A130D', light: '#F8F1DF' },
+          color: { dark: '#181311', light: '#FFFDF7' },
         });
         setQrUrl(data);
-      } catch {
-        // ignore
-      }
+      } catch {}
     };
     buildQr();
   }, [room.code]);
@@ -64,109 +59,94 @@ export function TvScreen({ room, getServerNow }: Props) {
   }, [room.state, round?.phaseStartedAt, round?.isPaused, round?.pausedAt, round?.results.length, getServerNow]);
 
   return (
-    <div className="h-[100dvh] w-full flex flex-col p-6 overflow-hidden relative">
-      {/* Header de estúdio */}
-      <header className="shrink-0 flex items-center justify-between mb-4 z-10">
+    <div className="felt-table h-[100dvh] w-full flex flex-col p-6 overflow-hidden text-[#FFFDF7]">
+      <header className="shrink-0 flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">
-          <BrandMark size={48} />
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="led led-red on blink" />
-              <span className="engrave engrave-light !text-[9px]">No ar · telão</span>
-            </div>
-            <h1 className="t-wide text-3xl uppercase leading-none text-[#F8F1DF]">
-              Sintonia
-            </h1>
-          </div>
+          <BrandMark size={44} />
+          <h1 className="font-editorial text-3xl font-black text-[#FFFDF7]">Sintonia</h1>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#F4A21D] border-2 border-[#181311] text-[#181311] text-xs font-extrabold uppercase">
+            <Tv className="w-3.5 h-3.5" /> Telão
+          </span>
         </div>
-
-        <div className="lcd flex items-center gap-3 px-5 py-2.5">
-          <Tv className="w-5 h-5 opacity-75" />
-          <span className="t-mono text-xs opacity-70 tracking-widest">CANAL</span>
-          <span className="t-mono text-3xl tracking-[0.22em]">{room.code}</span>
+        <div className="inline-flex items-center gap-3 px-4 py-2 rounded-2xl bg-[#FFFDF7] border-[2.5px] border-[#181311] shadow-[4px_4px_0_#181311] text-[#181311]">
+          <span className="text-xs font-extrabold uppercase tracking-widest text-[#5C524B]">
+            Mesa
+          </span>
+          <span className="font-mono-num text-3xl font-bold tracking-[0.2em]">
+            {room.code}
+          </span>
         </div>
       </header>
 
-      <div className="flex-1 min-h-0 flex items-center justify-center relative">
+      <div className="flex-1 min-h-0 flex items-center justify-center">
         {room.state === 'LOBBY' && (
           <div className="grid grid-cols-2 gap-8 w-full max-w-5xl items-center">
             <div className="text-center space-y-4">
               {qrUrl && (
-                <div className="faceplate screws p-5 pt-7 inline-block">
-                  <img src={qrUrl} alt="QR" className="w-56 h-56 block rounded-xl" />
+                <div className="card-surface p-4 rounded-3xl inline-block -rotate-1">
+                  <img src={qrUrl} alt="QR" className="w-60 h-60 block" />
                 </div>
               )}
-              <p className="t-serif italic text-2xl text-[#FFB23F]">
-                Aponte a câmera para sintonizar
+              <p className="font-editorial text-xl font-bold text-[#FFFDF7]">
+                Aponte a câmera do celular para entrar na mesa
               </p>
-              <p className="t-mono text-sm text-[#CDBD9C]">{joinLink}</p>
+              <p className="text-sm text-[#F4A21D] font-mono-num">{joinLink}</p>
             </div>
 
-            <div className="faceplate screws p-6 pt-8 space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="t-wide text-2xl uppercase text-[#1A130D]">
-                  Duplas no estúdio
-                </h2>
-                <span className="lcd lcd-flat px-3 py-1 t-mono text-sm">
-                  {room.couples.filter((c) => c.playerIds.length === 2).length}
-                </span>
-              </div>
-              <div className="grid grid-cols-1 gap-2.5 max-h-[50vh] overflow-y-auto pr-1">
-                {room.couples.map((c) => {
-                  const full = c.playerIds.length === 2;
-                  return (
-                    <div
-                      key={c.id}
-                      className="rounded-xl px-4 py-3 flex items-center justify-between"
-                      style={{
-                        background: full ? '#DCCFB2' : '#F0D9A0',
-                        boxShadow: 'inset 0 2px 4px rgba(80,55,20,.35)',
-                      }}
+            <div className="card-surface rounded-3xl p-6 space-y-4">
+              <h2 className="font-editorial text-2xl font-black text-[#181311]">
+                Casais na Mesa ({room.couples.filter((c) => c.playerIds.length === 2).length})
+              </h2>
+              <div className="grid grid-cols-1 gap-3">
+                {room.couples.map((c) => (
+                  <div
+                    key={c.id}
+                    className="rounded-2xl bg-[#F5EFE4] border-2 border-[#181311] p-4 flex items-center justify-between"
+                  >
+                    <span className="font-editorial text-xl font-black text-[#181311]">
+                      {c.name}
+                    </span>
+                    <span
+                      className={`px-3 py-1 rounded-lg border border-[#181311] font-mono-num font-bold text-sm ${
+                        c.playerIds.length === 2
+                          ? 'bg-[#15803D] text-[#FFFDF7]'
+                          : 'bg-[#F4A21D] text-[#181311]'
+                      }`}
                     >
-                      <span className="t-wide text-lg uppercase text-[#1A130D]">{c.name}</span>
-                      <span className="flex items-center gap-1.5 t-mono text-sm text-[#3d3124]">
-                        <span className={`led on ${full ? 'led-lock' : 'led-amber'}`} />
-                        {c.playerIds.length}/2
-                      </span>
-                    </div>
-                  );
-                })}
+                      {c.playerIds.length}/2
+                    </span>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
         )}
 
         {room.state === 'ROUND_INTRO' && round && (
-          <>
-            <div className="rings" style={{ color: MODIFIER_META[round.modifier].color }}>
-              <i />
-              <i />
-              <i />
-              <i />
-            </div>
-            <div className="faceplate screws relative z-10 p-12 text-center space-y-5 max-w-2xl">
-              <div className="text-8xl">{MODIFIER_META[round.modifier].emoji}</div>
-              <ModifierBadge modifier={round.modifier} size="lg" />
-              <p className="t-serif italic text-3xl text-[#1A130D]">
-                {MODIFIER_META[round.modifier].description}
-              </p>
-            </div>
-          </>
+          <div className="card-surface rounded-3xl p-12 text-center space-y-6 -rotate-1 max-w-2xl">
+            <div className="text-8xl">{MODIFIER_META[round.modifier].emoji}</div>
+            <ModifierBadge modifier={round.modifier} size="lg" />
+            <p className="font-editorial text-3xl font-bold text-[#181311]">
+              {MODIFIER_META[round.modifier].description}
+            </p>
+          </div>
         )}
 
         {(room.state === 'ANSWERING' || room.state === 'WAGER') && round && (
           <div className="w-full max-w-4xl space-y-6 text-center">
             <ModifierBadge modifier={round.modifier} size="lg" />
-            <TimerBar
-              startsAt={round.answerStartsAt ?? round.phaseStartedAt}
-              endsAt={round.phaseEndsAt}
-              getServerNow={getServerNow}
-              color={MODIFIER_META[round.modifier].color}
-            />
-            <div className="faceplate screws p-10 pt-12">
-              <h2 className="t-serif text-5xl leading-tight text-[#1A130D]">
+            <div className="bg-[#FFFDF7] rounded-2xl p-3 border-2 border-[#181311] shadow-[4px_4px_0_#181311]">
+              <TimerBar
+                startsAt={round.answerStartsAt ?? round.phaseStartedAt}
+                endsAt={round.phaseEndsAt}
+                getServerNow={getServerNow}
+                color={MODIFIER_META[round.modifier].color}
+              />
+            </div>
+            <div className="card-surface rounded-3xl p-10">
+              <h2 className="font-editorial text-4xl sm:text-5xl font-black leading-tight text-[#181311]">
                 {room.state === 'WAGER'
-                  ? 'Querem apostar dobrado antes do sinal?'
+                  ? 'Querem apostar dobrado antes de virar a carta?'
                   : round.question?.text}
               </h2>
               {round.question?.options && (
@@ -174,11 +154,7 @@ export function TvScreen({ room, getServerNow }: Props) {
                   {round.question.options.map((o, i) => (
                     <div
                       key={i}
-                      className="rounded-xl py-4 px-5 t-wide text-xl uppercase text-[#1A130D]"
-                      style={{
-                        background: '#DCCFB2',
-                        boxShadow: 'inset 0 2px 4px rgba(80,55,20,.38)',
-                      }}
+                      className="rounded-2xl bg-[#F5EFE4] border-2 border-[#181311] py-4 px-5 font-display text-2xl font-extrabold text-[#181311]"
                     >
                       {o}
                     </div>
@@ -186,69 +162,49 @@ export function TvScreen({ room, getServerNow }: Props) {
                 </div>
               )}
             </div>
-            <div className="lcd inline-flex items-center gap-2 px-5 py-2 t-mono text-lg">
-              {round.votedPlayerIds.length} sinais travados
-            </div>
+            <p className="font-mono-num text-xl font-bold text-[#F4A21D]">
+              {round.votedPlayerIds.length} cartas viradas na mesa
+            </p>
           </div>
         )}
 
         {room.state === 'REVEAL_SEQUENCE' && round && round.results[activeRevealIdx] && (
           <motion.div
             key={round.results[activeRevealIdx].coupleId}
-            initial={{ scale: 0.9, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            className="faceplate screws p-8 pt-10 w-full max-w-3xl text-center space-y-5"
+            initial={{ scale: 0.85, opacity: 0, rotate: -2 }}
+            animate={{ scale: 1, opacity: 1, rotate: 0 }}
+            className="card-surface rounded-3xl p-10 w-full max-w-3xl text-center space-y-6"
           >
-            <TuningMeter
-              coupleId={round.results[activeRevealIdx].coupleId}
-              matched={round.results[activeRevealIdx].matched}
-              scaleDiff={round.results[activeRevealIdx].scaleDiff}
-              missingA={!round.results[activeRevealIdx].votes[0]?.chosenLabel}
-              missingB={!round.results[activeRevealIdx].votes[1]?.chosenLabel}
-            />
-            <h2 className="t-wide text-4xl uppercase text-[#1A130D]">
+            <h2 className="font-editorial text-5xl font-black text-[#181311]">
               {round.results[activeRevealIdx].coupleName}
             </h2>
             <div
-              className="inline-block px-6 py-2 rounded-full t-wide text-2xl uppercase"
+              className="inline-block px-6 py-2 rounded-xl border-[3px] border-[#181311] shadow-[4px_4px_0_#181311] text-3xl font-black text-[#FFFDF7] -rotate-2"
               style={{
                 backgroundColor: round.results[activeRevealIdx].matched
-                  ? '#47D39B'
+                  ? '#15803D'
                   : round.results[activeRevealIdx].shieldSaved
-                    ? '#2A9D96'
-                    : '#E5472B',
-                color: round.results[activeRevealIdx].matched ? '#1A130D' : '#FFF8E8',
-                boxShadow: '0 0 0 2px #0b0805',
+                    ? '#0F766E'
+                    : '#E63946',
               }}
             >
               {round.results[activeRevealIdx].matched
-                ? `SINTONIA! +${round.results[activeRevealIdx].pointsDelta} pts`
+                ? `MATCH! +${round.results[activeRevealIdx].pointsDelta} pts`
                 : round.results[activeRevealIdx].shieldSaved
                   ? 'SALVO PELO ESCUDO!'
-                  : `SEM SINAL! (${round.results[activeRevealIdx].pointsDelta} pt)`}
+                  : `NÃO BATEU! (${round.results[activeRevealIdx].pointsDelta} pt)`}
             </div>
             <div className="grid grid-cols-2 gap-4">
-              {round.results[activeRevealIdx].votes.map((v, idx) => (
+              {round.results[activeRevealIdx].votes.map((v) => (
                 <div
                   key={v.playerId}
-                  className="rounded-2xl p-4"
-                  style={{
-                    background: '#DCCFB2',
-                    boxShadow: 'inset 0 2px 4px rgba(80,55,20,.38)',
-                  }}
+                  className="rounded-2xl bg-[#F5EFE4] border-2 border-[#181311] p-5"
                 >
-                  <div className="flex items-center justify-center gap-2 text-xs text-[#5B4B3A] font-bold uppercase">
-                    <span
-                      className="w-3 h-3 rounded-full"
-                      style={{
-                        background: idx === 0 ? '#E5472B' : '#F8F1DF',
-                        boxShadow: '0 0 0 1px #0b0805',
-                      }}
-                    />
-                    {v.playerName}
+                  <div className="text-sm text-[#5C524B] font-extrabold uppercase">
+                    {v.playerName} disse:
                   </div>
-                  <div className="t-serif text-3xl text-[#1A130D] mt-1">
-                    {v.chosenLabel ?? 'sem sinal'}
+                  <div className="font-editorial text-3xl font-black text-[#181311] mt-1">
+                    {v.chosenLabel ?? 'Tempo esgotado'}
                   </div>
                 </div>
               ))}
@@ -257,54 +213,45 @@ export function TvScreen({ room, getServerNow }: Props) {
         )}
 
         {room.state === 'TABLE_VETO' && round?.activeVeto && (
-          <div className="faceplate screws p-10 text-center space-y-4 max-w-2xl">
+          <div className="card-surface rounded-3xl p-10 text-center space-y-4 max-w-2xl">
             <div className="text-6xl">⚖️</div>
-            <h2 className="t-wide text-4xl uppercase text-[#1A130D]">
+            <h2 className="font-editorial text-4xl font-black text-[#181311]">
               Tribunal da Mesa — {round.activeVeto.coupleName}
             </h2>
-            <div className="lcd inline-block px-6 py-2 t-mono text-2xl">
-              {round.activeVeto.votesCount}/{round.activeVeto.eligibleJudgesCount} juízes
-            </div>
+            <p className="font-mono-num text-2xl text-[#EA580C] font-bold">
+              Votos: {round.activeVeto.votesCount}/{round.activeVeto.eligibleJudgesCount}
+            </p>
           </div>
         )}
 
         {(room.state === 'LEADERBOARD' || room.state === 'GAME_OVER') && (
           <div className="w-full max-w-3xl space-y-3">
-            <div className="flex items-center justify-center gap-4 mb-4">
-              {room.state === 'GAME_OVER' ? (
-                <div className="vinyl spin-slow w-16 h-16 grid place-items-center">
-                  <div className="w-6 h-6 rounded-full bg-[#E7B04A] grid place-items-center">
-                    <div className="w-1.5 h-1.5 rounded-full bg-[#14100C]" />
-                  </div>
-                </div>
-              ) : (
-                <Trophy className="w-10 h-10 text-[#FFB23F]" />
-              )}
-              <h2 className="t-wide text-4xl uppercase text-[#F8F1DF]">
-                {room.state === 'GAME_OVER' ? 'Pódio Final!' : 'Placar da Rádio'}
+            <div className="flex items-center justify-center gap-3 mb-4">
+              <Trophy className="w-10 h-10 text-[#F4A21D]" />
+              <h2 className="font-editorial text-4xl font-black text-[#FFFDF7]">
+                {room.state === 'GAME_OVER' ? 'Pódio Final!' : 'Placar da Mesa'}
               </h2>
             </div>
             {room.leaderboard.map((e, i) => (
               <div
                 key={e.coupleId}
-                className="faceplate !rounded-2xl px-6 py-4 flex items-center justify-between"
+                className="card-surface rounded-2xl px-6 py-4 flex items-center justify-between"
               >
                 <div className="flex items-center gap-4">
                   <span
-                    className="w-10 h-10 rounded-xl t-mono text-lg font-bold flex items-center justify-center text-[#1A130D]"
+                    className="w-10 h-10 rounded-xl border-2 border-[#181311] font-mono-num text-xl font-bold flex items-center justify-center text-[#181311]"
                     style={{
                       backgroundColor:
-                        i === 0 ? '#E7B04A' : i === 1 ? '#C9CDD2' : i === 2 ? '#C2763F' : '#DCCFB2',
-                      boxShadow: '0 0 0 1.5px #0b0805',
+                        i === 0 ? '#F4A21D' : i === 1 ? '#D6CFC2' : i === 2 ? '#E07A5F' : '#F5EFE4',
                     }}
                   >
                     {e.rank}º
                   </span>
-                  <span className="t-wide text-2xl uppercase text-[#1A130D]">
+                  <span className="font-editorial text-2xl font-black text-[#181311]">
                     {e.coupleName}
                   </span>
                 </div>
-                <span className="lcd lcd-flat px-4 py-1.5 t-mono text-2xl">
+                <span className="font-mono-num text-3xl font-bold text-[#E63946]">
                   {e.score} pts
                 </span>
               </div>

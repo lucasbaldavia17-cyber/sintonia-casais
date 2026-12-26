@@ -3,7 +3,6 @@ import { Check, Scale, X } from 'lucide-react';
 import { PublicRoomState } from '@shared/types';
 import { TimerBar } from '../components/TimerBar';
 import { ReactionBar } from '../components/ReactionOverlay';
-import { keyStyle } from '../lib/theme';
 
 interface Props {
   room: PublicRoomState;
@@ -32,12 +31,12 @@ export function TableVetoScreen({
     <div className="h-full flex flex-col justify-between px-4 py-3 safe-pb max-w-lg mx-auto overflow-hidden gap-3">
       <div className="shrink-0 space-y-2">
         <div className="flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#FFB23F] text-[#1A130D] t-cond text-[13px] tracking-wider" style={{ boxShadow: '0 0 0 1.5px #0b0805' }}>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#F4A21D] border-2 border-[#181311] shadow-[2px_2px_0_#181311] text-[#181311] text-xs font-extrabold uppercase">
             <Scale className="w-3.5 h-3.5" />
             Tribunal da Mesa
           </span>
-          <span className="t-mono text-xs text-[#FFB23F] tabular-nums">
-            {veto.votesCount}/{veto.eligibleJudgesCount} JUÍZES
+          <span className="font-mono-num text-xs font-bold text-[#181311] tabular-nums">
+            {veto.votesCount}/{veto.eligibleJudgesCount} votos
           </span>
         </div>
 
@@ -46,7 +45,7 @@ export function TableVetoScreen({
             startsAt={round.phaseStartedAt}
             endsAt={round.phaseEndsAt}
             getServerNow={getServerNow}
-            color="#FFB23F"
+            color="#F4A21D"
           />
         )}
       </div>
@@ -56,35 +55,27 @@ export function TableVetoScreen({
         animate={{ scale: 1, opacity: 1 }}
         className="flex-1 min-h-0 flex flex-col items-center justify-center text-center"
       >
-        <div className="faceplate screws w-full px-5 pt-7 pb-5 space-y-3">
-          <span className="inline-block px-3 py-0.5 rounded-md bg-[#1A130D] text-[#FFB23F] t-mono text-[10.5px] uppercase tracking-wider">
+        <div className="card-surface w-full rounded-3xl p-5 space-y-3">
+          <p className="inline-block px-2.5 py-0.5 rounded bg-[#181311] text-[#FFFDF7] font-mono-num text-[11px] font-bold uppercase">
             {veto.coupleName} recorreu!
-          </span>
+          </p>
           {round.question && (
-            <p className="t-serif text-2xl text-[#1A130D] leading-snug">
+            <p className="font-editorial text-xl font-black text-[#181311] leading-snug">
               “{round.question.text}”
             </p>
           )}
           {resItem && (
             <div className="grid grid-cols-2 gap-2 text-left">
-              {resItem.votes.map((v, idx) => (
+              {resItem.votes.map((v) => (
                 <div
                   key={v.playerId}
-                  className="rounded-xl p-2.5"
-                  style={{ background: '#DCCFB2', boxShadow: 'inset 0 2px 4px rgba(80,55,20,.38)' }}
+                  className="rounded-xl bg-[#F5EFE4] border-2 border-[#181311] p-2.5"
                 >
-                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-[#5B4B3A]">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{
-                        background: idx === 0 ? '#E5472B' : '#F8F1DF',
-                        boxShadow: '0 0 0 1px #0b0805',
-                      }}
-                    />
-                    <span className="truncate">{v.playerName}</span>
+                  <div className="text-[10px] font-extrabold text-[#5C524B] uppercase">
+                    {v.playerName}:
                   </div>
-                  <div className="t-serif text-base text-[#1A130D] truncate mt-0.5">
-                    {v.chosenLabel ?? 'sem sinal'}
+                  <div className="font-editorial font-black text-sm text-[#181311] truncate">
+                    {v.chosenLabel ?? 'Timeout'}
                   </div>
                 </div>
               ))}
@@ -93,47 +84,45 @@ export function TableVetoScreen({
 
           {veto.verdict && (
             <div
-              className="rounded-xl p-3 t-wide text-lg uppercase text-[#FFF8E8]"
-              style={{
-                background: veto.verdict === 'APPROVED' ? '#2E9E5B' : '#E5472B',
-                boxShadow: '0 0 0 1.5px #0b0805',
-              }}
+              className={`rounded-2xl p-3 border-2 border-[#181311] shadow-[3px_3px_0_#181311] font-display text-lg font-black ${
+                veto.verdict === 'APPROVED'
+                  ? 'bg-[#15803D] text-[#FFFDF7]'
+                  : 'bg-[#E63946] text-[#FFFDF7]'
+              }`}
             >
               {veto.verdict === 'APPROVED'
-                ? `Aprovado! (+1 pt) · ${veto.approveCount}×${veto.rejectCount}`
-                : `Negado! · ${veto.approveCount}×${veto.rejectCount}`}
+                ? `APROVADO! (+1 pt) • ${veto.approveCount} × ${veto.rejectCount}`
+                : `NEGADO! • ${veto.approveCount} × ${veto.rejectCount}`}
             </div>
           )}
         </div>
       </motion.div>
 
-      <div className="shrink-0 space-y-2.5 pb-1">
+      <div className="shrink-0 space-y-2.5">
         {veto.verdict !== null ? (
-          <p className="text-center t-mono text-xs text-[#CDBD9C]">
+          <p className="text-center text-xs font-bold text-[#5C524B]">
             Voltando para a revelação...
           </p>
         ) : isDefendant ? (
-          <div className="tape rounded-xl p-3 text-center text-xs font-extrabold">
-            Defendam o ponto! Os outros amigos estão votando...
+          <div className="ticket-dash rounded-2xl bg-[#FEF3C7] p-3.5 text-center text-xs font-extrabold text-[#181311]">
+            Defendam o ponto de vocês! Os outros amigos estão votando...
           </div>
         ) : veto.myVote !== null ? (
-          <div className="lcd w-full py-3 text-center t-mono text-xs text-[#47D39B]">
-            VOTO REGISTRADO ({veto.myVote ? 'DÁ O PONTO!' : 'ERROU FEIO!'})
+          <div className="card-surface-sm rounded-2xl p-3.5 text-center text-xs font-extrabold text-[#15803D]">
+            Voto registrado ({veto.myVote ? 'Dá o ponto!' : 'Errou feio!'})
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-2.5">
             <button
               onClick={() => onVoteVeto(true)}
-              className="key py-3.5 text-sm uppercase t-wide"
-              style={keyStyle('#2E9E5B')}
+              className="btn-tactile-lg py-4 rounded-2xl bg-[#15803D] text-[#FFFDF7] font-display font-black text-base flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Check className="w-5 h-5" />
               Dá o ponto!
             </button>
             <button
               onClick={() => onVoteVeto(false)}
-              className="key py-3.5 text-sm uppercase t-wide"
-              style={keyStyle('#E5472B')}
+              className="btn-tactile-lg py-4 rounded-2xl bg-[#E63946] text-[#FFFDF7] font-display font-black text-base flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <X className="w-5 h-5" />
               Errou feio!

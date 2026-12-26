@@ -8,13 +8,14 @@ import {
   RoomConfig,
   RoundModifierType,
 } from '@shared/types';
-import { keyStyle } from '../lib/theme';
 
 interface Props {
   config: RoomConfig;
   disabled?: boolean;
   onChange: (patch: Partial<RoomConfig>) => void;
 }
+
+const LIGHT_MODS = new Set<RoundModifierType>(['DOUBLE_POINTS', 'CROWD_COUPLE']);
 
 export function RoomConfigPanel({ config, disabled = false, onChange }: Props) {
   const toggleModifier = (mod: RoundModifierType) => {
@@ -49,25 +50,25 @@ export function RoomConfigPanel({ config, disabled = false, onChange }: Props) {
   ).length;
 
   return (
-    <div className="space-y-3.5 text-[#1A130D]">
+    <div className="space-y-3 text-[#181311]">
       {/* Presets */}
       {!disabled && (
         <div>
-          <span className="engrave block mb-1.5">Estações programadas</span>
-          <div className="grid grid-cols-3 gap-2">
-            {CONFIG_PRESETS.map((preset, i) => (
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5C524B] block mb-1.5">
+            Atalhos de baralho
+          </span>
+          <div className="grid grid-cols-3 gap-1.5">
+            {CONFIG_PRESETS.map((preset) => (
               <button
                 key={preset.id}
                 type="button"
                 onClick={() => onChange(preset.config)}
-                className="key key-sm flex-col !gap-0 py-1.5 leading-none"
-                style={keyStyle('#E8DCC0')}
+                className="btn-tactile p-2 rounded-xl bg-[#F5EFE4] hover:bg-[#F4A21D]/30 text-center cursor-pointer"
               >
-                <span className="t-mono text-[9px] opacity-55">P{i + 1}</span>
-                <span className="text-base mt-0.5">{preset.emoji}</span>
-                <span className="text-[10px] t-wide uppercase mt-0.5 tracking-tight">
+                <div className="text-base leading-none">{preset.emoji}</div>
+                <div className="text-[11px] font-extrabold text-[#181311] mt-0.5">
                   {preset.label}
-                </span>
+                </div>
               </button>
             ))}
           </div>
@@ -76,17 +77,21 @@ export function RoomConfigPanel({ config, disabled = false, onChange }: Props) {
 
       {/* Rodadas */}
       <div>
-        <span className="engrave block mb-1.5">Rodadas</span>
+        <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5C524B] block mb-1.5">
+          Rodadas
+        </span>
         <div className="grid grid-cols-5 gap-1.5">
           {[5, 8, 10, 12, 15].map((n) => (
             <button
               key={n}
               type="button"
               disabled={disabled}
-              data-on={config.totalRounds === n}
               onClick={() => onChange({ totalRounds: n })}
-              className="chip justify-center t-mono !text-sm !py-1.5"
-              style={keyStyle('#E5472B')}
+              className={`py-1.5 rounded-xl font-mono-num font-bold text-sm border-2 border-[#181311] transition cursor-pointer disabled:cursor-default ${
+                config.totalRounds === n
+                  ? 'bg-[#E63946] text-[#FFFDF7] shadow-[2px_2px_0_#181311]'
+                  : 'bg-[#F5EFE4] text-[#181311] hover:bg-[#EBE2D2]'
+              }`}
             >
               {n}
             </button>
@@ -96,17 +101,21 @@ export function RoomConfigPanel({ config, disabled = false, onChange }: Props) {
 
       {/* Tempo */}
       <div>
-        <span className="engrave block mb-1.5">Tempo para responder</span>
+        <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5C524B] block mb-1.5">
+          Tempo para pensar
+        </span>
         <div className="grid grid-cols-4 gap-1.5">
           {[8, 12, 15, 30].map((s) => (
             <button
               key={s}
               type="button"
               disabled={disabled}
-              data-on={config.answerTimeSeconds === s}
               onClick={() => onChange({ answerTimeSeconds: s })}
-              className="chip justify-center t-mono !text-sm !py-1.5"
-              style={keyStyle('#2A9D96')}
+              className={`py-1.5 rounded-xl font-mono-num font-bold text-sm border-2 border-[#181311] transition cursor-pointer disabled:cursor-default ${
+                config.answerTimeSeconds === s
+                  ? 'bg-[#2563EB] text-[#FFFDF7] shadow-[2px_2px_0_#181311]'
+                  : 'bg-[#F5EFE4] text-[#181311] hover:bg-[#EBE2D2]'
+              }`}
             >
               {s}s
             </button>
@@ -114,23 +123,38 @@ export function RoomConfigPanel({ config, disabled = false, onChange }: Props) {
         </div>
       </div>
 
-      {/* Quadros do programa */}
+      {/* Dinâmicas especiais */}
       <div>
-        <span className="engrave block mb-1.5">Quadros do programa ({activeSpecialsCount})</span>
+        <div className="flex items-center justify-between mb-1.5">
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5C524B]">
+            Dinâmicas especiais ({activeSpecialsCount})
+          </span>
+        </div>
         <div className="flex flex-wrap gap-1.5">
           {ALL_SPECIAL_MODIFIERS.map((mod) => {
             const active =
-              mod === 'SPICY' ? config.enableSpicy : config.enabledModifiers.includes(mod);
+              mod === 'SPICY'
+                ? config.enableSpicy
+                : config.enabledModifiers.includes(mod);
             const meta = MODIFIER_META[mod];
+            const isLight = LIGHT_MODS.has(mod);
             return (
               <button
                 key={mod}
                 type="button"
                 disabled={disabled}
-                data-on={active}
                 onClick={() => toggleModifier(mod)}
-                className="chip"
-                style={keyStyle(meta.color)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border-2 border-[#181311] transition cursor-pointer disabled:cursor-default ${
+                  active ? 'shadow-[2px_2px_0_#181311]' : 'bg-[#F5EFE4] text-[#8B7E74] opacity-75'
+                }`}
+                style={
+                  active
+                    ? {
+                        backgroundColor: meta.color,
+                        color: isLight ? '#181311' : '#FFFDF7',
+                      }
+                    : undefined
+                }
               >
                 <span>{meta.emoji}</span>
                 <span>{meta.shortLabel}</span>
@@ -139,35 +163,38 @@ export function RoomConfigPanel({ config, disabled = false, onChange }: Props) {
           })}
         </div>
         {activeSpecialsCount > config.totalRounds && (
-          <p className="mt-1.5 text-[11px] font-bold rounded-lg px-2.5 py-1.5 bg-[#F0C75E] text-[#1A130D]">
-            {activeSpecialsCount} quadros para {config.totalRounds} rodadas — aumente as rodadas
-            para todos irem ao ar.
+          <p className="text-[11px] text-[#B45309] bg-[#FEF3C7] border border-[#181311] rounded-lg px-2.5 py-1.5 mt-1.5 font-bold">
+            {activeSpecialsCount} dinâmicas ativas para {config.totalRounds} rodadas — aumente as rodadas para todas aparecerem.
           </p>
         )}
       </div>
 
-      {/* Regras da mesa */}
+      {/* Mecânicas extras */}
       <div className="space-y-1.5">
-        <span className="engrave block">Regras da casa</span>
+        <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5C524B] block">
+          Regras da mesa
+        </span>
         <ToggleRow
           emoji="🛡️"
           label="Poderes (Escudo + Coringa 2x)"
-          desc="1 Escudo e 1 Carta 2x por casal"
+          desc="1 Escudo e 1 Carta 2x por casal na partida"
           checked={config.enablePowerUps}
           disabled={disabled}
           onToggle={() => onChange({ enablePowerUps: !config.enablePowerUps })}
         />
         <ToggleRow
           emoji="💌"
-          label="Caixa Secreta"
-          desc="Cada um envia até 2 perguntas anônimas"
+          label="Caixa Secreta (Perguntas da Galera)"
+          desc="Cada jogador envia até 2 perguntas anônimas"
           checked={config.enableCustomQuestions}
           disabled={disabled}
-          onToggle={() => onChange({ enableCustomQuestions: !config.enableCustomQuestions })}
+          onToggle={() =>
+            onChange({ enableCustomQuestions: !config.enableCustomQuestions })
+          }
         />
         <ToggleRow
           emoji="⚖️"
-          label="Tribunal da Mesa"
+          label="Julgamento da Mesa"
           desc="1x por casal: recorrer ao voto dos amigos"
           checked={config.enableTableVeto}
           disabled={disabled}
@@ -175,8 +202,8 @@ export function RoomConfigPanel({ config, disabled = false, onChange }: Props) {
         />
         <ToggleRow
           emoji="⚔️"
-          label="Morte Súbita"
-          desc="Empate no 1º lugar vira rodada de 6s"
+          label="Morte Súbita no Desempate"
+          desc="Empate no 1º lugar dispara rodada de 6s"
           checked={config.enableSuddenDeath}
           disabled={disabled}
           onToggle={() => onChange({ enableSuddenDeath: !config.enableSuddenDeath })}
@@ -186,8 +213,8 @@ export function RoomConfigPanel({ config, disabled = false, onChange }: Props) {
           label={config.enableDrinksMode ? 'Modo Shots (com bebida)' : 'Modo Prendas (sem álcool)'}
           desc={
             config.enableDrinksMode
-              ? 'Quem errar em castigo toma shot/gole'
-              : 'Prendas leves, sem álcool'
+              ? 'Quem errar em penalidade toma shot/gole'
+              : 'Prendas leves sem álcool'
           }
           checked={config.enableDrinksMode}
           disabled={disabled}
@@ -196,7 +223,7 @@ export function RoomConfigPanel({ config, disabled = false, onChange }: Props) {
         <ToggleRow
           emoji="🔥"
           label="Bônus de Sequência (3x)"
-          desc="A cada 3 acertos seguidos = +1 pt"
+          desc="A cada 3 acertos seguidos = +1 pt extra"
           checked={config.enableStreakBonus}
           disabled={disabled}
           onToggle={() => onChange({ enableStreakBonus: !config.enableStreakBonus })}
@@ -205,7 +232,9 @@ export function RoomConfigPanel({ config, disabled = false, onChange }: Props) {
 
       {/* Temas */}
       <div>
-        <span className="engrave block mb-1.5">Assuntos ({config.enabledCategories.length})</span>
+        <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5C524B] block mb-1.5">
+          Temas das perguntas ({config.enabledCategories.length})
+        </span>
         <div className="flex flex-wrap gap-1.5">
           {NON_SPICY_CATEGORIES.map((cat) => {
             const active = config.enabledCategories.includes(cat);
@@ -215,10 +244,12 @@ export function RoomConfigPanel({ config, disabled = false, onChange }: Props) {
                 key={cat}
                 type="button"
                 disabled={disabled}
-                data-on={active}
                 onClick={() => toggleCategory(cat)}
-                className="chip"
-                style={keyStyle('#1A130D', '#F8F1DF')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border-2 border-[#181311] transition cursor-pointer disabled:cursor-default ${
+                  active
+                    ? 'bg-[#181311] text-[#FFFDF7] shadow-[2px_2px_0_#F4A21D]'
+                    : 'bg-[#F5EFE4] text-[#8B7E74]'
+                }`}
               >
                 <span>{meta.emoji}</span>
                 <span>{meta.label}</span>
@@ -251,22 +282,26 @@ function ToggleRow({
       type="button"
       disabled={disabled}
       onClick={onToggle}
-      className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl text-left cursor-pointer disabled:cursor-default transition hover:brightness-[1.03]"
-      style={{
-        background: '#E4D8BD',
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,.7), 0 0 0 1.5px rgba(26,19,13,.14)',
-      }}
+      className="w-full flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-[#F5EFE4] border-2 border-[#181311] text-left cursor-pointer disabled:cursor-default hover:bg-[#EBE2D2] transition"
     >
-      <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex items-center gap-2 min-w-0">
         <span className="text-lg shrink-0">{emoji}</span>
         <div className="min-w-0">
-          <div className="text-[12px] font-extrabold text-[#1A130D] truncate">{label}</div>
-          <div className="text-[10.5px] font-medium text-[#6A5A46] leading-tight truncate">
-            {desc}
-          </div>
+          <div className="text-xs font-extrabold text-[#181311] truncate">{label}</div>
+          <div className="text-[10px] text-[#5C524B] leading-tight truncate">{desc}</div>
         </div>
       </div>
-      <span className="switch" data-on={checked} />
+      <div
+        className={`w-11 h-6 rounded-full p-0.5 border-2 border-[#181311] transition shrink-0 ${
+          checked ? 'bg-[#15803D]' : 'bg-[#D6CFC2]'
+        }`}
+      >
+        <div
+          className={`w-4 h-4 rounded-full bg-[#FFFDF7] border border-[#181311] transition-transform ${
+            checked ? 'translate-x-[18px]' : 'translate-x-0'
+          }`}
+        />
+      </div>
     </button>
   );
 }

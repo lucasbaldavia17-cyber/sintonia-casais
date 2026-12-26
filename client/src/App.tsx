@@ -14,7 +14,6 @@ import { LeaderboardScreen } from './screens/LeaderboardScreen';
 import { GameOverScreen } from './screens/GameOverScreen';
 import { TvScreen } from './screens/TvScreen';
 import { ReactionOverlay } from './components/ReactionOverlay';
-import { keyStyle } from './lib/theme';
 
 export default function App() {
   const game = useGameSocket();
@@ -22,7 +21,9 @@ export default function App() {
   const [confirmEndOpen, setConfirmEndOpen] = useState(false);
 
   const isInMatch = Boolean(
-    game.room && game.room.state !== 'LOBBY' && game.room.state !== 'GAME_OVER'
+    game.room &&
+      game.room.state !== 'LOBBY' &&
+      game.room.state !== 'GAME_OVER'
   );
   const isActiveMatch = Boolean(game.room && game.room.state !== 'LOBBY');
   const me = game.room?.players.find((p) => p.id === game.playerId) ?? null;
@@ -37,9 +38,7 @@ export default function App() {
       if (tvCode.length >= 4 && game.connected && !game.tvRoomCode) {
         game.watchTv(tvCode);
       }
-    } catch {
-      // ignore
-    }
+    } catch {}
   }, [game.connected, game.tvRoomCode, game.watchTv]);
 
   useEffect(() => {
@@ -161,32 +160,22 @@ export default function App() {
 
   return (
     <div className="relative h-[100dvh] w-full flex flex-col overflow-hidden">
-      {/* Barra superior durante a transmissão */}
+      {/* Barra superior sólida durante partida ativa */}
       {isInMatch && game.room && !game.tvRoomCode && (
-        <div
-          className="shrink-0 z-30 safe-pt"
-          style={{
-            background: 'linear-gradient(180deg,#2E2218,#211811)',
-            boxShadow: '0 1.5px 0 #0b0805, 0 8px 20px rgba(0,0,0,.5)',
-          }}
-        >
+        <div className="shrink-0 z-30 bg-[#FFFDF7] border-b-[2.5px] border-[#181311] safe-pt">
           <div className="max-w-lg mx-auto px-4 h-12 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <span className="flex items-center gap-1.5">
-                <span className="led led-red on blink" />
-                <span className="t-wide text-[11px] uppercase text-[#F8F1DF]">No ar</span>
-              </span>
-              <span className="lcd lcd-flat px-2 py-1 t-mono text-[13px] leading-none tracking-[0.2em]">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold tracking-widest uppercase text-[#5C524B]">
+              Mesa
+              <span className="font-mono-num text-sm px-2 py-0.5 rounded-md bg-[#F4A21D] border-2 border-[#181311] text-[#181311]">
                 {game.room.code}
               </span>
-            </div>
+            </span>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2">
               <button
                 onClick={sound.toggleMute}
                 aria-label={sound.muted ? 'Ativar som' : 'Silenciar som'}
-                className="key key-sm h-8 w-9"
-                style={keyStyle('#E8DCC0')}
+                className="btn-tactile p-1.5 rounded-lg bg-[#F5EFE4] text-[#181311] cursor-pointer"
               >
                 {sound.muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
               </button>
@@ -194,8 +183,7 @@ export default function App() {
               {isHost && (
                 <button
                   onClick={() => setConfirmEndOpen(true)}
-                  className="key key-sm h-8 px-2.5 text-[11px] uppercase"
-                  style={keyStyle('#E5472B')}
+                  className="btn-tactile inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#E63946] text-[#FFFDF7] text-xs font-extrabold cursor-pointer"
                 >
                   <OctagonX className="w-3.5 h-3.5" />
                   <span>Encerrar</span>
@@ -206,82 +194,72 @@ export default function App() {
         </div>
       )}
 
-      {/* Som no pódio */}
+      {/* Botão flutuante de som no Pódio */}
       {game.room?.state === 'GAME_OVER' && !game.tvRoomCode && (
         <button
           onClick={sound.toggleMute}
           aria-label={sound.muted ? 'Ativar som' : 'Silenciar som'}
-          className="key key-sm fixed top-3 right-3 z-40 h-8 w-9"
-          style={keyStyle('#E8DCC0')}
+          className="btn-tactile fixed top-3 right-3 z-40 p-2 rounded-xl bg-[#FFFDF7] text-[#181311] cursor-pointer"
         >
           {sound.muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
         </button>
       )}
 
-      {/* Confirmar encerramento */}
+      {/* Modal de confirmação para encerrar antes */}
       {confirmEndOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#181311]/70 p-4"
           onClick={() => setConfirmEndOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="faceplate screws w-full max-w-sm p-5 pt-7 text-center space-y-4"
+            className="card-surface w-full max-w-sm rounded-3xl p-5 text-center space-y-4"
           >
-            <div
-              className="lcd lcd-flat w-12 h-12 mx-auto grid place-items-center"
-              style={{ borderRadius: 16 }}
-            >
-              <OctagonX className="w-6 h-6" />
+            <div className="w-12 h-12 rounded-2xl bg-[#E63946] border-2 border-[#181311] shadow-[3px_3px_0_#181311] flex items-center justify-center mx-auto">
+              <OctagonX className="w-6 h-6 text-[#FFFDF7]" />
             </div>
 
             <div>
-              <h3 className="t-wide text-xl uppercase leading-tight">Sair do ar?</h3>
-              <p className="text-xs text-[#5B4B3A] font-medium mt-1.5 leading-relaxed">
-                Mostre o pódio com o placar atual ou volte ao lobby mantendo os casais.
+              <h3 className="font-editorial text-2xl font-black text-[#181311]">
+                Encerrar a partida?
+              </h3>
+              <p className="text-xs text-[#5C524B] font-medium mt-1 leading-relaxed">
+                Mostre o pódio final com o placar atual ou volte ao Lobby mantendo os casais.
               </p>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               <button
                 onClick={() => handleEndEarly('podium')}
-                className="key w-full py-3 text-sm uppercase"
-                style={keyStyle('#FFB23F')}
+                className="btn-tactile-lg w-full py-3 rounded-2xl bg-[#F4A21D] text-[#181311] font-display font-extrabold text-base flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Trophy className="w-4 h-4" />
-                Ver pódio agora
+                Ver Pódio Agora
               </button>
 
               <button
                 onClick={() => handleEndEarly('lobby')}
-                className="key key-sm w-full py-2.5 text-xs"
-                style={keyStyle('#E8DCC0')}
+                className="btn-tactile w-full py-2.5 rounded-2xl bg-[#F5EFE4] text-[#181311] font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
-                Voltar ao lobby
+                Voltar ao Lobby
               </button>
 
               <button
                 onClick={() => setConfirmEndOpen(false)}
-                className="w-full py-1.5 text-[#5B4B3A] hover:text-[#1A130D] font-bold text-xs underline underline-offset-4 cursor-pointer"
+                className="w-full py-2 text-[#5C524B] hover:text-[#181311] font-bold text-sm transition cursor-pointer"
               >
-                Continuar jogando
+                Continuar Jogando
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Aviso de erro */}
+      {/* Toast de erro */}
       {game.error && (
-        <div className="fixed top-3 inset-x-4 z-50 flex justify-center pointer-events-none">
-          <div
-            className="pointer-events-auto max-w-sm w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-[#FFF8E8]"
-            style={{
-              background: 'linear-gradient(180deg,#F0583B,#C93A20)',
-              boxShadow: '0 0 0 1.5px #0b0805, 0 6px 0 1.5px #6e1f10, 0 14px 24px rgba(0,0,0,.5)',
-            }}
-          >
+        <div className="fixed top-4 inset-x-4 z-50 flex justify-center pointer-events-none">
+          <div className="pointer-events-auto max-w-sm w-full flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-[#E63946] border-2 border-[#181311] shadow-[4px_4px_0_#181311] text-[#FFFDF7] text-xs font-extrabold">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span className="flex-1">{game.error}</span>
             <button onClick={game.clearError} className="p-0.5 cursor-pointer">
@@ -293,7 +271,9 @@ export default function App() {
 
       <ReactionOverlay reactions={game.reactions} />
 
-      <main className="flex-1 min-h-0 w-full overflow-hidden">{renderScreen()}</main>
+      <main className="flex-1 min-h-0 w-full overflow-hidden">
+        {renderScreen()}
+      </main>
     </div>
   );
 }

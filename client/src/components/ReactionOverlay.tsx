@@ -1,6 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import { REACTION_EMOJIS, RoomReactionEvent } from '@shared/types';
-import { keyStyle } from '../lib/theme';
 
 export function ReactionOverlay({ reactions }: { reactions: RoomReactionEvent[] }) {
   return (
@@ -17,11 +16,11 @@ export function ReactionOverlay({ reactions }: { reactions: RoomReactionEvent[] 
               animate={{ opacity: [0, 1, 1, 0], y: -250, scale: [0.7, 1.15, 1, 0.9] }}
               exit={{ opacity: 0 }}
               transition={{ duration: 2.0, ease: 'easeOut' }}
-              className="absolute bottom-24 flex flex-col items-center -translate-x-1/2"
+              className="absolute bottom-20 flex flex-col items-center -translate-x-1/2"
               style={{ left: `${leftPercent}%` }}
             >
-              <span className="text-4xl drop-shadow-[0_4px_8px_rgba(0,0,0,.5)]">{rx.emoji}</span>
-              <span className="lcd lcd-flat px-2 py-0.5 t-mono text-[10px] whitespace-nowrap mt-0.5 !rounded-md">
+              <span className="text-4xl">{rx.emoji}</span>
+              <span className="px-2 py-0.5 rounded-md bg-[#181311] text-[#FFFDF7] text-[10px] font-extrabold whitespace-nowrap mt-0.5 border border-[#FFFDF7]/20">
                 {rx.senderName}
               </span>
             </motion.div>
@@ -34,14 +33,13 @@ export function ReactionOverlay({ reactions }: { reactions: RoomReactionEvent[] 
 
 export function ReactionBar({ onSend }: { onSend: (emoji: string) => void }) {
   return (
-    <div className="flex items-center justify-center gap-2">
+    <div className="flex items-center justify-center gap-1.5">
       {REACTION_EMOJIS.map((emoji) => (
         <button
           key={emoji}
           type="button"
           onClick={() => onSend(emoji)}
-          className="key key-sm h-9 w-10 text-lg"
-          style={keyStyle('#EDE2CB')}
+          className="btn-tactile h-9 w-10 rounded-xl bg-[#FFFDF7] hover:bg-[#F4A21D]/40 text-lg flex items-center justify-center cursor-pointer"
           aria-label={`Reagir com ${emoji}`}
         >
           {emoji}
