@@ -3,6 +3,7 @@ import { ArrowDown, ArrowRight, ArrowUp, Flame, Trophy } from 'lucide-react';
 import { PublicRoomState } from '@shared/types';
 import { TimerBar } from '../components/TimerBar';
 import { ReactionBar } from '../components/ReactionOverlay';
+import { keyStyle } from '../lib/theme';
 
 interface Props {
   room: PublicRoomState;
@@ -28,15 +29,24 @@ export function LeaderboardScreen({
     <div className="h-full flex flex-col px-4 py-3 safe-pb max-w-lg mx-auto overflow-hidden gap-2.5">
       <div className="shrink-0 space-y-2">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-[#F4A21D] border-2 border-[#181311] shadow-[2px_2px_0_#181311] flex items-center justify-center">
-              <Trophy className="w-4 h-4 text-[#181311]" />
+          <div className="flex items-center gap-2.5">
+            <div
+              className="w-9 h-9 rounded-xl bg-[#FFB23F] text-[#1A130D] grid place-items-center"
+              style={{ boxShadow: '0 0 0 1.5px #0b0805, 0 3px 0 1.5px #7d5110' }}
+            >
+              <Trophy className="w-4.5 h-4.5" />
             </div>
-            <h2 className="font-editorial text-2xl font-black text-[#181311]">Placar</h2>
+            <div>
+              <span className="engrave engrave-light block !text-[9px]">Ranking da rádio</span>
+              <h2 className="t-wide text-2xl uppercase text-[#F8F1DF] leading-none">
+                Placar
+              </h2>
+            </div>
           </div>
           {round && (
-            <span className="px-2.5 py-1 rounded-lg bg-[#181311] text-[#FFFDF7] font-mono-num text-[11px] font-bold">
-              {String(round.roundNumber).padStart(2, '0')}/{String(room.totalRoundsPlanned).padStart(2, '0')}
+            <span className="lcd lcd-flat px-2.5 py-1 t-mono text-xs">
+              {String(round.roundNumber).padStart(2, '0')}/
+              {String(room.totalRoundsPlanned).padStart(2, '0')}
             </span>
           )}
         </div>
@@ -46,7 +56,7 @@ export function LeaderboardScreen({
             startsAt={round.phaseStartedAt}
             endsAt={round.phaseEndsAt}
             getServerNow={getServerNow}
-            color="#F4A21D"
+            color="#FFB23F"
           />
         )}
       </div>
@@ -56,8 +66,8 @@ export function LeaderboardScreen({
           const isMine = entry.coupleId === me?.coupleId;
           const rankDiff =
             entry.previousRank !== null ? entry.previousRank - entry.rank : 0;
-          const badgeBg =
-            idx === 0 ? '#F4A21D' : idx === 1 ? '#D6CFC2' : idx === 2 ? '#E07A5F' : '#F5EFE4';
+          const medalBg =
+            idx === 0 ? '#E7B04A' : idx === 1 ? '#C9CDD2' : idx === 2 ? '#C2763F' : '#DCCFB2';
 
           return (
             <motion.div
@@ -66,43 +76,45 @@ export function LeaderboardScreen({
               initial={{ opacity: 0, x: -12 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: idx * 0.04 }}
-              className={`rounded-2xl p-3 border-2 border-[#181311] flex items-center justify-between gap-3 ${
+              className="faceplate !rounded-2xl px-3 py-2.5 flex items-center justify-between gap-3"
+              style={
                 isMine
-                  ? 'bg-[#FFE4E6] shadow-[3px_3px_0_#E63946]'
-                  : idx === 0
-                    ? 'bg-[#FEF3C7] shadow-[3px_3px_0_#181311]'
-                    : 'bg-[#FFFDF7] shadow-[3px_3px_0_#181311]'
-              }`}
+                  ? { boxShadow: '0 0 0 2.5px #E5472B, 0 10px 18px rgba(0,0,0,.45)' }
+                  : undefined
+              }
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <div
-                  className="w-8 h-8 rounded-lg border-2 border-[#181311] font-mono-num text-sm font-bold flex items-center justify-center shrink-0 text-[#181311]"
-                  style={{ backgroundColor: badgeBg }}
+                  className="w-8 h-8 rounded-lg t-mono text-sm font-bold flex items-center justify-center shrink-0 text-[#1A130D]"
+                  style={{
+                    backgroundColor: medalBg,
+                    boxShadow: 'inset 0 1px 0 rgba(255,255,255,.55), 0 0 0 1.5px #0b0805',
+                  }}
                 >
                   {entry.rank}º
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-editorial font-black text-base truncate text-[#181311]">
+                    <span className="t-wide text-[14px] uppercase truncate text-[#1A130D]">
                       {entry.coupleName}
                     </span>
                     {entry.currentStreak >= 2 && (
-                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#EA580C] border border-[#181311] text-[#FFFDF7] font-mono-num text-[10px] font-bold shrink-0">
+                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#E26A2C] text-[#FFF8E8] t-mono text-[10px] shrink-0">
                         <Flame className="w-2.5 h-2.5" />
                         {entry.currentStreak}x
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2 text-xs font-bold text-[#5C524B]">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#5B4B3A]">
                     <span>{entry.avatars.join(' ')}</span>
                     {rankDiff > 0 && (
-                      <span className="inline-flex items-center text-[#15803D]">
+                      <span className="inline-flex items-center text-[#1E7F5C]">
                         <ArrowUp className="w-3 h-3" />
                         {rankDiff}
                       </span>
                     )}
                     {rankDiff < 0 && (
-                      <span className="inline-flex items-center text-[#E63946]">
+                      <span className="inline-flex items-center text-[#C93A20]">
                         <ArrowDown className="w-3 h-3" />
                         {Math.abs(rankDiff)}
                       </span>
@@ -111,17 +123,17 @@ export function LeaderboardScreen({
                 </div>
               </div>
 
-              <div className="text-right shrink-0">
-                <div className="font-mono-num text-2xl font-bold leading-none text-[#181311] tabular-nums">
+              <div className="flex flex-col items-end shrink-0">
+                <div className="lcd lcd-flat px-2.5 py-1 t-mono text-lg leading-none tabular-nums !rounded-lg">
                   {entry.score}
                 </div>
                 <div
-                  className={`font-mono-num text-[11px] font-bold mt-0.5 tabular-nums ${
+                  className={`t-mono text-[10.5px] font-bold mt-1 tabular-nums ${
                     entry.lastRoundDelta > 0
-                      ? 'text-[#15803D]'
+                      ? 'text-[#1E7F5C]'
                       : entry.lastRoundDelta < 0
-                        ? 'text-[#E63946]'
-                        : 'text-[#8B7E74]'
+                        ? 'text-[#C93A20]'
+                        : 'text-[#8A7861]'
                   }`}
                 >
                   {entry.lastRoundDelta > 0
@@ -134,20 +146,21 @@ export function LeaderboardScreen({
         })}
       </div>
 
-      <div className="shrink-0 space-y-2">
+      <div className="shrink-0 space-y-2 pb-1">
         <ReactionBar onSend={onReaction} />
         {isHost ? (
           <button
             onClick={onNextPhase}
-            className="btn-tactile-lg w-full py-3.5 rounded-2xl font-display font-extrabold text-base sm:text-lg flex items-center justify-center gap-2 bg-[#E63946] text-[#FFFDF7] cursor-pointer"
+            className="key w-full py-3.5 text-sm sm:text-base uppercase t-wide"
+            style={keyStyle('#E5472B')}
           >
-            <span>{isFinal ? 'Ver Pódio Final' : 'Próxima Carta'}</span>
+            <span>{isFinal ? 'Ver pódio final' : 'Próxima faixa'}</span>
             <ArrowRight className="w-5 h-5" />
           </button>
         ) : (
-          <p className="text-center text-xs font-bold text-[#5C524B] py-1">
-            {isFinal ? 'Preparando o pódio final...' : 'Próxima carta em instantes...'}
-          </p>
+          <div className="lcd w-full py-2.5 text-center t-mono text-[11px]">
+            {isFinal ? 'PREPARANDO O PÓDIO...' : 'PRÓXIMA FAIXA EM INSTANTES...'}
+          </div>
         )}
       </div>
     </div>

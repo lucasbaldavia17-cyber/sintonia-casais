@@ -1,28 +1,32 @@
 import { MODIFIER_META, RoundModifierType } from '@shared/types';
+import { inkOn } from '../lib/theme';
 
 interface Props {
   modifier: RoundModifierType;
   size?: 'sm' | 'lg';
 }
 
-const LIGHT_BG_MODS = new Set<RoundModifierType>(['DOUBLE_POINTS', 'CROWD_COUPLE']);
-
 export function ModifierBadge({ modifier, size = 'sm' }: Props) {
   const meta = MODIFIER_META[modifier];
-  const isLight = LIGHT_BG_MODS.has(modifier);
-  const textColor = isLight ? '#181311' : '#FFFDF7';
+  const ink = inkOn(meta.color);
+  const grad = `linear-gradient(180deg, color-mix(in oklab, ${meta.color}, #fff 24%), ${meta.color})`;
 
   if (size === 'lg') {
     return (
       <div
-        className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-2xl font-display font-extrabold text-xl tracking-tight border-[2.5px] border-[#181311]"
+        className="inline-flex items-center gap-2.5 pl-2 pr-5 py-2 rounded-full t-wide uppercase text-[15px] sm:text-lg leading-none"
         style={{
-          backgroundColor: meta.color,
-          color: textColor,
-          boxShadow: '4px 4px 0 #181311',
+          background: grad,
+          color: ink,
+          boxShadow: `inset 0 1.5px 0 rgba(255,255,255,.5), 0 0 0 1.5px var(--line), 0 4px 0 1.5px color-mix(in oklab, ${meta.color}, #000 58%)`,
         }}
       >
-        <span className="text-2xl">{meta.emoji}</span>
+        <span
+          className="w-9 h-9 rounded-full grid place-items-center text-xl"
+          style={{ background: 'rgba(255,255,255,.38)' }}
+        >
+          {meta.emoji}
+        </span>
         <span>{meta.label}</span>
       </div>
     );
@@ -30,14 +34,14 @@ export function ModifierBadge({ modifier, size = 'sm' }: Props) {
 
   return (
     <span
-      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-extrabold uppercase tracking-wide border-2 border-[#181311]"
+      className="inline-flex items-center gap-1 px-2 py-1 rounded-md t-cond text-[12px] leading-none tracking-wider"
       style={{
-        backgroundColor: meta.color,
-        color: textColor,
-        boxShadow: '2px 2px 0 #181311',
+        background: grad,
+        color: ink,
+        boxShadow: `inset 0 1px 0 rgba(255,255,255,.45), 0 0 0 1.5px var(--line)`,
       }}
     >
-      <span className="text-xs leading-none">{meta.emoji}</span>
+      <span className="text-[12px] leading-none">{meta.emoji}</span>
       <span>{meta.shortLabel}</span>
     </span>
   );

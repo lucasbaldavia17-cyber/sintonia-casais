@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, LogIn, SlidersHorizontal, X } from 'lucide-react';
+import { Radio, SlidersHorizontal, X } from 'lucide-react';
 import {
   AVATAR_OPTIONS,
   CONFIG_PRESETS,
@@ -11,6 +11,7 @@ import { AvatarPicker } from '../components/AvatarPicker';
 import { BrandMark } from '../components/BrandMark';
 import { RoomConfigPanel } from '../components/RoomConfigPanel';
 import { readStoredProfile } from '../hooks/useGameSocket';
+import { keyStyle } from '../lib/theme';
 
 interface Props {
   connected: boolean;
@@ -50,9 +51,7 @@ export function HomeScreen({ connected, onCreateRoom, onJoinRoom }: Props) {
     setCreateConfig((prev) => ({
       ...prev,
       ...patch,
-      enabledModifiers: patch.enabledModifiers
-        ? [...patch.enabledModifiers]
-        : prev.enabledModifiers,
+      enabledModifiers: patch.enabledModifiers ? [...patch.enabledModifiers] : prev.enabledModifiers,
       enabledCategories: patch.enabledCategories
         ? [...patch.enabledCategories]
         : prev.enabledCategories,
@@ -74,83 +73,75 @@ export function HomeScreen({ connected, onCreateRoom, onJoinRoom }: Props) {
   ).length;
 
   return (
-    <div className="h-full flex flex-col justify-center px-4 py-3 safe-pt safe-pb overflow-y-auto">
+    <div className="h-full flex flex-col px-4 py-3 safe-pt safe-pb overflow-y-auto">
       <div className="w-full max-w-md mx-auto my-auto">
-        {/* Capa Editorial de Jogo de Cartas */}
-        <motion.div
+        {/* Marca */}
+        <motion.header
           initial={{ y: -10, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          className="text-center mb-3"
+          className="flex items-center gap-3 mb-2 px-1"
         >
-          <div className="inline-flex items-center gap-2 mb-1">
-            <BrandMark size={50} />
-            <div className="text-left">
-              <div className="inline-block px-2 py-0.5 rounded bg-[#F4A21D] border-[1.5px] border-[#181311] text-[9px] font-mono-num uppercase tracking-wider text-[#181311] -rotate-2 mb-0.5">
-                Edição de Mesa
-              </div>
-              <h1 className="font-editorial text-[clamp(2rem,5vh,2.75rem)] leading-[0.9] font-black tracking-tight text-[#181311]">
-                Sintonia
-              </h1>
+          <BrandMark size={58} />
+          <div>
+            <div className="flex items-center gap-1.5 mb-1">
+              <span className="led led-red on blink" />
+              <span className="engrave engrave-light !text-[9px]">A rádio dos casais</span>
             </div>
+            <h1 className="t-wide text-[clamp(2rem,5.6vh,2.8rem)] leading-[.86] uppercase text-[#F8F1DF]">
+              Sintonia
+            </h1>
           </div>
-          <p className="font-editorial italic text-[#5C524B] text-xs sm:text-sm">
-            O jogo de cartas para descobrir quem conhece quem
-          </p>
-        </motion.div>
+        </motion.header>
+
+        <p className="t-serif italic text-[#FFB23F] text-[clamp(1.05rem,2.7vh,1.3rem)] leading-snug mb-3.5 px-1">
+          Ajuste o dial até os dois baterem na mesma frequência.
+        </p>
 
         <motion.form
           onSubmit={handleSubmit}
           initial={{ y: 14, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ delay: 0.05 }}
-          className="card-surface rounded-3xl p-4 space-y-3"
+          className="faceplate screws p-4 pt-6 space-y-3.5"
         >
-          {/* Toggle Criar / Entrar */}
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#F5EFE4] border-2 border-[#181311]">
+          {/* Seletor de faixa */}
+          <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
               onClick={() => setMode('create')}
-              className={`py-2 rounded-xl font-extrabold text-sm transition cursor-pointer ${
-                mode === 'create'
-                  ? 'bg-[#181311] text-[#FFFDF7]'
-                  : 'text-[#5C524B] hover:text-[#181311]'
-              }`}
+              data-pressed={mode === 'create'}
+              className="key key-sm py-2.5 text-[12px] uppercase t-wide"
+              style={keyStyle(mode === 'create' ? '#E5472B' : '#E8DCC0')}
             >
-              Criar Mesa
+              Criar canal
             </button>
             <button
               type="button"
               onClick={() => setMode('join')}
-              className={`py-2 rounded-xl font-extrabold text-sm transition cursor-pointer ${
-                mode === 'join'
-                  ? 'bg-[#181311] text-[#FFFDF7]'
-                  : 'text-[#5C524B] hover:text-[#181311]'
-              }`}
+              data-pressed={mode === 'join'}
+              className="key key-sm py-2.5 text-[12px] uppercase t-wide"
+              style={keyStyle(mode === 'join' ? '#E5472B' : '#E8DCC0')}
             >
               Entrar
             </button>
           </div>
 
-          <div className="space-y-1">
-            <label className="text-[11px] font-extrabold uppercase tracking-wider text-[#5C524B]">
-              Seu apelido
-            </label>
+          <div className="space-y-1.5">
+            <label className="engrave block">Seu apelido</label>
             <input
               type="text"
               maxLength={18}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Ex.: Ana ou Lucas"
-              className="w-full rounded-xl bg-[#F5EFE4] border-2 border-[#181311] px-3.5 py-2.5 text-sm sm:text-base font-bold text-[#181311] placeholder-[#9B8E82] focus:outline-none focus:bg-[#FFFDF7] focus:shadow-[3px_3px_0_#E63946]"
+              className="slot px-3.5 py-2.5 text-[15px]"
               autoComplete="off"
             />
           </div>
 
           {mode === 'join' && (
-            <div className="space-y-1">
-              <label className="text-[11px] font-extrabold uppercase tracking-wider text-[#5C524B]">
-                Código da mesa
-              </label>
+            <div className="space-y-1.5">
+              <label className="engrave block">Frequência do canal</label>
               <input
                 type="text"
                 maxLength={6}
@@ -159,56 +150,53 @@ export function HomeScreen({ connected, onCreateRoom, onJoinRoom }: Props) {
                   setRoomCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))
                 }
                 placeholder="X7K2"
-                className="w-full rounded-xl bg-[#F5EFE4] border-2 border-[#181311] px-3.5 py-2 text-xl font-mono-num font-bold tracking-[0.3em] text-center text-[#181311] placeholder-[#9B8E82] uppercase focus:outline-none focus:bg-[#FFFDF7] focus:shadow-[3px_3px_0_#2563EB]"
+                className="slot px-3.5 py-2 t-mono text-2xl tracking-[0.35em] text-center uppercase"
                 autoComplete="off"
               />
             </div>
           )}
 
-          <div className="space-y-1">
-            <label className="text-[11px] font-extrabold uppercase tracking-wider text-[#5C524B] flex items-center justify-between">
-              <span>Seu selo / avatar</span>
-              <span className="text-lg">{avatar}</span>
+          <div className="space-y-1.5">
+            <label className="engrave flex items-center justify-between">
+              <span>Seu selo</span>
+              <span className="text-lg leading-none">{avatar}</span>
             </label>
             <AvatarPicker value={avatar} onChange={setAvatar} />
           </div>
 
           {mode === 'create' && (
-            <div className="space-y-1.5 pt-2 border-t-2 border-dashed border-[#DFD5C2]">
+            <div className="space-y-2 pt-1">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5C524B]">
-                  Baralho ({activeModsCount} modos)
-                </span>
+                <span className="engrave">Estações ({activeModsCount} quadros)</span>
                 <button
                   type="button"
                   onClick={() => setConfigModalOpen(true)}
-                  className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#E63946] underline underline-offset-2 cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#C93A20] underline underline-offset-4 cursor-pointer"
                 >
                   <SlidersHorizontal className="w-3 h-3" />
-                  Personalizar
+                  Ajustar
                 </button>
               </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {CONFIG_PRESETS.map((preset) => {
+              <div className="grid grid-cols-3 gap-2">
+                {CONFIG_PRESETS.map((preset, i) => {
                   const active = selectedPreset === preset.id;
                   return (
                     <button
                       key={preset.id}
                       type="button"
+                      data-pressed={active}
                       onClick={() => {
                         setSelectedPreset(preset.id);
                         applyConfigPatch(preset.config);
                       }}
-                      className={`py-2 px-1.5 rounded-xl border-2 border-[#181311] text-center transition cursor-pointer ${
-                        active
-                          ? 'bg-[#F4A21D] text-[#181311] shadow-[2px_3px_0_#181311] -translate-y-0.5'
-                          : 'bg-[#F5EFE4] text-[#5C524B] hover:bg-[#EBE2D2]'
-                      }`}
+                      className="key key-sm flex-col !gap-0 py-1.5 leading-none"
+                      style={keyStyle(active ? '#FFB23F' : '#E8DCC0')}
                     >
-                      <div className="text-sm leading-none">{preset.emoji}</div>
-                      <div className="text-[11px] font-extrabold mt-0.5 truncate">
+                      <span className="t-mono text-[9px] opacity-55">P{i + 1}</span>
+                      <span className="text-base mt-0.5">{preset.emoji}</span>
+                      <span className="text-[10px] t-wide uppercase mt-0.5 tracking-tight">
                         {preset.label}
-                      </div>
+                      </span>
                     </button>
                   );
                 })}
@@ -219,37 +207,29 @@ export function HomeScreen({ connected, onCreateRoom, onJoinRoom }: Props) {
           <button
             type="submit"
             disabled={!canSubmit}
-            className="btn-tactile-lg w-full py-3.5 rounded-2xl font-display font-extrabold text-base sm:text-lg flex items-center justify-center gap-2 bg-[#E63946] text-[#FFFDF7] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+            className="key w-full py-3.5 text-[15px] uppercase t-wide"
+            style={keyStyle('#E5472B')}
           >
-            {mode === 'create' ? (
-              <>
-                <Plus className="w-5 h-5" />
-                Abrir Nova Mesa
-              </>
-            ) : (
-              <>
-                <LogIn className="w-5 h-5" />
-                Sentar na Mesa
-              </>
-            )}
+            <Radio className="w-5 h-5" />
+            {mode === 'create' ? 'Entrar no ar' : 'Sintonizar'}
           </button>
 
           {!connected && (
-            <p className="text-center text-xs font-bold text-[#EA580C] animate-pulse">
-              Conectando ao servidor...
+            <p className="text-center text-xs font-bold text-[#B8741B] blink">
+              Procurando sinal do servidor...
             </p>
           )}
         </motion.form>
       </div>
 
-      {/* Modal Personalizar Partida */}
+      {/* Modal: ajustar a programação */}
       <AnimatePresence>
         {configModalOpen && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#181311]/70 p-3"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3"
             onClick={() => setConfigModalOpen(false)}
           >
             <motion.div
@@ -257,21 +237,20 @@ export function HomeScreen({ connected, onCreateRoom, onJoinRoom }: Props) {
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0, y: 10 }}
               onClick={(e) => e.stopPropagation()}
-              className="card-surface w-full max-w-md max-h-[88dvh] rounded-3xl flex flex-col overflow-hidden"
+              className="faceplate w-full max-w-md max-h-[88dvh] flex flex-col overflow-hidden"
             >
-              <div className="shrink-0 px-4 py-3 border-b-2 border-[#181311] bg-[#F5EFE4] flex items-center justify-between">
+              <div className="shrink-0 px-4 py-3 flex items-center justify-between border-b border-[#1A130D]/15">
                 <div>
-                  <h3 className="font-editorial text-xl font-black text-[#181311]">
-                    Montar o Baralho
+                  <span className="engrave block">Mesa de som</span>
+                  <h3 className="t-wide text-lg uppercase leading-none mt-0.5">
+                    Programação
                   </h3>
-                  <p className="text-[11px] font-semibold text-[#5C524B]">
-                    Ative as dinâmicas e regras da sua partida
-                  </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setConfigModalOpen(false)}
-                  className="btn-tactile p-1.5 rounded-xl bg-[#FFFDF7] cursor-pointer"
+                  className="key key-sm p-1.5"
+                  style={keyStyle('#E8DCC0')}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -287,13 +266,14 @@ export function HomeScreen({ connected, onCreateRoom, onJoinRoom }: Props) {
                 />
               </div>
 
-              <div className="shrink-0 p-3 border-t-2 border-[#181311] bg-[#F5EFE4]">
+              <div className="shrink-0 p-3 border-t border-[#1A130D]/15">
                 <button
                   type="button"
                   onClick={() => setConfigModalOpen(false)}
-                  className="btn-tactile w-full py-3 rounded-2xl bg-[#181311] font-display font-extrabold text-sm text-[#FFFDF7] cursor-pointer"
+                  className="key w-full py-3 text-sm uppercase t-wide"
+                  style={keyStyle('#1A130D', '#F8F1DF')}
                 >
-                  Confirmar ({createConfig.totalRounds} rodadas • {createConfig.answerTimeSeconds}s)
+                  Confirmar ({createConfig.totalRounds} rodadas · {createConfig.answerTimeSeconds}s)
                 </button>
               </div>
             </motion.div>

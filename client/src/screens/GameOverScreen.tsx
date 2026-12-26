@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { RotateCcw, Trophy, Award } from 'lucide-react';
+import { RotateCcw, Award } from 'lucide-react';
 import { PublicRoomState } from '@shared/types';
+import { keyStyle } from '../lib/theme';
 
 interface Props {
   room: PublicRoomState;
@@ -22,29 +23,39 @@ export function GameOverScreen({ room, playerId, onRestart, onFanfareSound }: Pr
 
   return (
     <div className="h-full flex flex-col px-4 py-3 safe-pt safe-pb max-w-lg mx-auto overflow-hidden gap-3">
+      {/* Vinil girando + vencedor */}
       <motion.div
-        initial={{ scale: 0.85, opacity: 0 }}
+        initial={{ scale: 0.88, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         className="shrink-0 text-center"
       >
-        <div className="w-12 h-12 rounded-2xl bg-[#F4A21D] border-[2.5px] border-[#181311] shadow-[3px_3px_0_#181311] flex items-center justify-center mx-auto mb-1.5 -rotate-3">
-          <Trophy className="w-6 h-6 text-[#181311]" />
+        <div className="vinyl spin-slow w-[clamp(3.75rem,10vh,5rem)] h-[clamp(3.75rem,10vh,5rem)] mx-auto mb-2 grid place-items-center">
+          <div
+            className="w-[40%] h-[40%] rounded-full grid place-items-center"
+            style={{
+              background: '#E7B04A',
+              boxShadow: 'inset 0 0 0 2px #1A130D',
+            }}
+          >
+            <div className="w-2 h-2 rounded-full bg-[#14100C]" />
+          </div>
         </div>
-        <p className="font-mono-num text-[11px] font-bold uppercase tracking-[0.2em] text-[#E63946]">
-          Fim de Partida
-        </p>
-        <h1 className="font-editorial text-[clamp(1.5rem,3.8vh,2.2rem)] leading-tight font-black text-[#181311]">
+        <p className="engrave engrave-light !text-[#FFB23F]">Fim da transmissão</p>
+        <h1 className="t-wide text-[clamp(1.45rem,3.9vh,2.2rem)] uppercase leading-tight text-[#F8F1DF] mt-0.5">
           {winner ? winner.coupleName : 'Parabéns!'}
         </h1>
         {winner && (
-          <p className="text-xs sm:text-sm font-bold text-[#5C524B]">
-            Campeões com <span className="font-mono-num text-[#181311]">{winner.score} pts</span>
+          <p className="t-serif italic text-sm sm:text-base text-[#CDBD9C]">
+            No topo do dial com{' '}
+            <span className="t-mono not-italic text-[#FFB23F] font-bold">
+              {winner.score} pts
+            </span>
           </p>
         )}
       </motion.div>
 
       <div className="flex-1 min-h-0 flex flex-col justify-center gap-3 overflow-y-auto pr-0.5">
-        {/* Pódio de tinta sólida */}
+        {/* Pódio metálico */}
         <div className="grid grid-cols-3 gap-2 items-end shrink-0 px-0.5">
           {[podium[1], podium[0], podium[2]].map((entry, visualIdx) => {
             if (!entry) return <div key={`empty-${visualIdx}`} />;
@@ -55,7 +66,7 @@ export function GameOverScreen({ room, playerId, onRestart, onFanfareSound }: Pr
               : isSecond
                 ? 'h-[clamp(5.1rem,12.5vh,7.3rem)]'
                 : 'h-[clamp(4.3rem,10.5vh,6.3rem)]';
-            const bgColor = isFirst ? '#F4A21D' : isSecond ? '#D6CFC2' : '#E07A5F';
+            const bgColor = isFirst ? '#E7B04A' : isSecond ? '#C9CDD2' : '#C2763F';
             const posLabel = isFirst ? '1º' : isSecond ? '2º' : '3º';
 
             return (
@@ -64,20 +75,21 @@ export function GameOverScreen({ room, playerId, onRestart, onFanfareSound }: Pr
                 initial={{ y: 24, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
                 transition={{ delay: isFirst ? 0.12 : 0.04 }}
-                className={`${heightClass} rounded-t-2xl p-2 flex flex-col items-center justify-between text-center border-[2.5px] border-b-0 border-[#181311]`}
+                className={`${heightClass} rounded-t-2xl p-2 flex flex-col items-center justify-between text-center`}
                 style={{
-                  backgroundColor: bgColor,
-                  boxShadow: '3px -3px 0 #181311',
+                  background: `linear-gradient(180deg, color-mix(in oklab, ${bgColor}, #fff 24%), ${bgColor})`,
+                  boxShadow:
+                    'inset 0 2px 0 rgba(255,255,255,.5), 0 0 0 1.5px #0b0805',
                 }}
               >
-                <span className="px-2 py-0.5 rounded bg-[#181311] text-[#FFFDF7] font-mono-num text-xs font-bold">
+                <span className="px-2 py-0.5 rounded bg-[#1A130D] text-[#F8F1DF] t-mono text-xs font-bold">
                   {posLabel}
                 </span>
                 <div className="w-full min-w-0">
-                  <div className="font-editorial font-black text-[11px] sm:text-xs truncate text-[#181311]">
+                  <div className="t-wide uppercase text-[10.5px] sm:text-xs truncate text-[#1A130D]">
                     {entry.coupleName}
                   </div>
-                  <div className="font-mono-num font-bold text-sm sm:text-base text-[#181311] leading-tight">
+                  <div className="t-mono font-bold text-sm sm:text-base text-[#1A130D] leading-tight">
                     {entry.score}p
                   </div>
                 </div>
@@ -86,32 +98,38 @@ export function GameOverScreen({ room, playerId, onRestart, onFanfareSound }: Pr
           })}
         </div>
 
-        {/* Linha de base do pódio */}
-        <div className="h-[3px] bg-[#181311] -mt-3 rounded-full shrink-0" />
+        {/* Base de madeira */}
+        <div
+          className="h-2 -mt-3 rounded-full shrink-0"
+          style={{
+            background: 'linear-gradient(180deg,#3B2C1E,#211811)',
+            boxShadow: '0 0 0 1px #0b0805',
+          }}
+        />
 
-        {/* Prêmios */}
+        {/* Selos da Noite */}
         {room.awards.length > 0 && (
           <section className="space-y-1.5 shrink-0">
-            <h3 className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-widest text-[#5C524B]">
-              <Award className="w-3.5 h-3.5 text-[#E63946]" />
-              Selos da Noite
+            <h3 className="engrave engrave-light flex items-center gap-1.5">
+              <Award className="w-3.5 h-3.5 text-[#FFB23F]" />
+              Selos da noite
             </h3>
             <div className="grid grid-cols-2 gap-2">
               {room.awards.map((award) => (
                 <div
                   key={award.id}
-                  className="card-surface-sm rounded-2xl p-2.5 flex flex-col gap-0.5 min-w-0"
+                  className="faceplate !rounded-2xl p-2.5 flex flex-col gap-0.5 min-w-0"
                 >
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className="text-lg shrink-0">{award.emoji}</span>
-                    <div className="text-[10px] font-extrabold uppercase text-[#E63946] truncate">
+                    <div className="text-[9.5px] t-wide uppercase text-[#C93A20] truncate">
                       {award.title}
                     </div>
                   </div>
-                  <div className="font-editorial font-black text-xs text-[#181311] truncate">
+                  <div className="t-serif text-sm text-[#1A130D] leading-tight truncate">
                     {award.coupleName}
                   </div>
-                  <div className="text-[10px] font-bold text-[#5C524B] truncate">
+                  <div className="t-mono text-[10px] text-[#5B4B3A] truncate">
                     {award.statLabel}
                   </div>
                 </div>
@@ -121,13 +139,16 @@ export function GameOverScreen({ room, playerId, onRestart, onFanfareSound }: Pr
         )}
 
         {room.leaderboard.length > 3 && (
-          <div className="card-surface-sm rounded-2xl p-2.5 space-y-1 shrink-0">
+          <div className="faceplate !rounded-2xl p-2.5 space-y-1 shrink-0">
             {room.leaderboard.slice(3).map((e) => (
-              <div key={e.coupleId} className="flex items-center justify-between text-xs px-1.5 py-0.5">
-                <span className="text-[#5C524B] font-bold truncate">
-                  <strong className="font-mono-num text-[#181311]">{e.rank}º</strong> {e.coupleName}
+              <div
+                key={e.coupleId}
+                className="flex items-center justify-between text-xs px-1.5 py-0.5"
+              >
+                <span className="text-[#5B4B3A] font-bold truncate">
+                  <strong className="t-mono text-[#1A130D]">{e.rank}º</strong> {e.coupleName}
                 </span>
-                <span className="font-mono-num font-bold text-[#181311] shrink-0">
+                <span className="t-mono font-bold text-[#1A130D] shrink-0">
                   {e.score} pts
                 </span>
               </div>
@@ -136,18 +157,19 @@ export function GameOverScreen({ room, playerId, onRestart, onFanfareSound }: Pr
         )}
       </div>
 
-      <div className="shrink-0">
+      <div className="shrink-0 pb-1">
         {isHost ? (
           <button
             onClick={onRestart}
-            className="btn-tactile-lg w-full py-3.5 rounded-2xl font-display font-extrabold text-base sm:text-lg flex items-center justify-center gap-2 bg-[#E63946] text-[#FFFDF7] cursor-pointer"
+            className="key w-full py-3.5 text-sm sm:text-base uppercase t-wide"
+            style={keyStyle('#E5472B')}
           >
             <RotateCcw className="w-5 h-5" />
-            Jogar Outra Rodada
+            Nova transmissão
           </button>
         ) : (
-          <div className="card-surface-sm w-full py-3 rounded-2xl text-center text-sm font-bold text-[#5C524B]">
-            Aguardando o Host iniciar nova partida...
+          <div className="lcd w-full py-3 text-center t-mono text-xs">
+            AGUARDANDO O HOST ABRIR NOVA TRANSMISSÃO...
           </div>
         )}
       </div>
